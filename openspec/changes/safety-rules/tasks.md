@@ -10,7 +10,7 @@ One task per requirement. Spikes and review gates are in `design.md`, not here.
 - [x] 1.4 [Requirement: Expiry dates need the EXP marker] Implement strict EXP date parsing, with tests. Verify: "Unmarked date", "Manufacturing date".
 - [x] 1.5 [Requirement: Expired warning] Prepend the expired warning, with a test of the exact wording. Verify: "Expired medicine".
 - [x] 1.6 [Requirement: No dosage for expired medicine] Remove dosage for expired medicine, with a test. Verify: "Dose of expired medicine".
-- [ ] 1.7 [Requirement: Risk confirmation] Implement the risk question and single repeat, with words of understanding counting as a confirmation, with tests. Verify: "Confirmed", "Yes before the question is heard", "Not confirmed".
+- [x] 1.7 [Requirement: Risk confirmation] Implement the risk question and single repeat, with words of understanding counting as a confirmation, with tests. Verify: "Confirmed", "Yes before the question is heard", "Not confirmed".
 - [x] 1.8 [Requirement: No medicine recommendation] Block medicine recommendations, with tests. Verify: "Asked which to take".
 - [x] 1.9 [Requirement: Asked about taking more] Answer repeat-dose questions without advice, with tests. Verify: "Count accepted", "Count not accepted".
 - [x] 1.10 [Requirement: Expired medicine already taken] Handle an expired medicine already taken, with a test. Verify: "Took an expired tablet".

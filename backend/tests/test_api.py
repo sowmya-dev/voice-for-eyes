@@ -10,7 +10,7 @@ from app import main
 
 client = TestClient(main.app)
 KEYS = ["SARVAM_API_KEY", "OPENROUTER_API_KEY", "ROBOFLOW_PRIVATE_API_KEY", "ROBOFLOW_MODEL_ID", "ROBOFLOW_CLASS_MAP",
-        "GOOGLE_CLOUD_VISION_API_KEY", "TEXT_READER", "POCKET_DETECTOR"]
+        "GOOGLE_CLOUD_VISION_API_KEY", "TEXT_READER", "POCKET_DETECTOR", "CONVERSATION"]
 ORIGIN = {"origin": "http://testserver"}
 
 
@@ -23,7 +23,7 @@ def no_keys(monkeypatch):
 
 
 def test_starts_without_keys_and_says_what_is_missing():
-    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device"}
+    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device", "agent": False}
     assert client.post("/api/ocr", json={"images": ["aGk="]}).json() == {"error": "off"}
     assert client.get("/api/cloud/status").json() == {"keyConfigured": False}
     assert client.post("/api/cloud", json={"task": "general", "lang": "en", "text": "who is Gandhi"}).json() == {"error": "key_not_set"}
@@ -35,7 +35,7 @@ def test_keys_never_appear_in_responses(monkeypatch):
         monkeypatch.setenv(name, f"secret-{name}")
     body = client.get("/api/status").text + client.get("/api/cloud/status").text
     assert "secret" not in body
-    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google"}
+    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True}
 
 
 def test_fallback_needs_a_model_id_so_no_photo_leaves_by_default(monkeypatch):
@@ -382,7 +382,7 @@ def test_engines_shown_keys_hidden(monkeypatch):
     ocr_with(monkeypatch, [VISION])
     models(monkeypatch, {"a/1": []}, "a/1")
     reply = client.get("/api/status")
-    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google"}
+    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google", "agent": False}
     assert "secret-vision-key" not in reply.text
 
 

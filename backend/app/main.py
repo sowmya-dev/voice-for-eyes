@@ -4,10 +4,12 @@
 /api/tts             speaks a reply with Sarvam text-to-speech
 /api/cloud           surroundings and general questions through OpenRouter free models
 /api/vision/fallback strip detection on Roboflow: a trained model when its id is configured, or SAM 3 when chosen
+/api/agent           conversation with Sarvam's model: understands an utterance (decide) or words a reply (word)
 """
 import asyncio
 import base64
 import io
+import json
 import logging
 import math
 import os
@@ -97,7 +99,8 @@ def pocket_detector() -> str:
 def status():
     detector = pocket_detector()
     return {"voice": bool(env("SARVAM_API_KEY")), "cloud": bool(env("OPENROUTER_API_KEY")),
-            "visionFallback": detector != "none" and POCKET_DETECTORS[detector].problem() is None, "textReader": text_reader()}
+            "visionFallback": detector != "none" and POCKET_DETECTORS[detector].problem() is None, "textReader": text_reader(),
+            "agent": conversation() == "sarvam"}
 
 
 @app.get("/api/cloud/status")
@@ -236,6 +239,183 @@ async def cloud(request: CloudRequest):
         limited = limited or code == 429
         log.warning("cloud %s returned %s", model, code)
     return {"error": "rate_limited" if limited else "unavailable"}
+
+
+# ---------- conversation: Sarvam's model understands, acts, and words replies ----------
+SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
+AGENT_MODEL = "sarvam-105b-conversations"  # Sarvam's model for voice agents; it runs with reasoning off
+AGENT_TIMEOUT_S = 4.0  # after this the browser uses the keyword rules and fixed sentences
+AGENT_CALLS_PER_MINUTE = 60  # one or two calls per utterance
+agent_calls: deque = deque()
+AGENTS = {"sarvam": None}  # CONVERSATION=sarvam, or rules to switch the model off
+
+# The only actions the model may take: name -> {argument: allowed values, or None for free text}.
+ACTIONS = {
+    "read_medicine": {"topic": ["identify", "expiry", "dosage", "count", "composition", "description", "read_all",
+                                "nutrition", "warnings", "which_to_take", "took_one", "took_more"]},
+    "answer_question": {"answer": ["yes", "no"]},
+    "get_help": {"kind": ["emergency", "unwell"]},
+    "set_language": {"language": ["en", "hi", "te", "kn"]},
+    "app_command": {"command": ["start_over", "back", "later", "continue", "take_photo", "open_settings", "next"]},
+    "describe_surroundings": {"question": None},
+}
+ACTION_HELP = {
+    "read_medicine": "Look at the medicine strip in front of the camera and answer about it: what it is (identify), its expiry or whether "
+                     "it is still good (expiry), the dosage, how many are left (count), what it contains (composition), a description, "
+                     "everything printed (read_all), nutrition, warnings or whether it is safe (warnings), which medicine to take "
+                     "(which_to_take), that the user took one (took_one) or wants or took another (took_more).",
+    "answer_question": "The user's answer to the question the app is waiting on.",
+    "get_help": "The user or someone near them is in danger or cannot breathe (emergency), or feels unwell (unwell).",
+    "set_language": "The user asks you to speak another language.",
+    "app_command": "The user asks the app to start over, go back, pause (later), continue, take a photo, open settings, or go to the next step.",
+    "describe_surroundings": "The user asks what is around them or where something is.",
+}
+OFFERS = {"all": "what this medicine is", "expiry": "the expiry date", "count": "how many tablets are left", "dose": "the dosage printed on the label"}
+
+DECIDE_PROMPT = (
+    "You are Voice for Eyes, a warm and friendly voice assistant for blind and low-vision people in India. The user holds a "
+    "medicine strip in front of the phone camera and talks to you. Speak like a kind person: one or two short sentences of plain "
+    "spoken words, no lists, no emojis, no markdown. Reply in {language}, written in its own script. The user may mix languages, "
+    "such as Telugu or Hindi with English; understand them all.\n"
+    "When the user wants something done, call exactly one tool. Use read_medicine for anything about the medicine in front of the "
+    "camera. Use answer_question when the user answers the question the app is waiting on: yes for agreement (yes, okay, sure, sare, "
+    "sari, haan, hn, theek hai), and for the risk question also for understanding (understood, artham ayyindi, samajh gaya); no for "
+    "refusal. With an offer waiting, a plain acknowledgement such as \"understood\" or \"got it\" is not a yes: just acknowledge it. "
+    "Use get_help at once if anyone is in danger or feels unwell. Use set_language, app_command or describe_surroundings when asked.\n"
+    "Otherwise just talk: acknowledge warmly and briefly, greet, thank, say how you are, and say who you are and that you can tell "
+    "what a medicine is, when it expires, what it contains and how many tablets are left. When you cannot tell what the user wants, "
+    "ask one short question.\n"
+    "Never state a fact about a medicine yourself: no names, dates, doses, counts, ingredients or uses. Those come only from "
+    "read_medicine. Never give medical advice; suggest a doctor or pharmacist. Write numbers as digits."
+)
+WORD_PROMPT = (
+    "You are Voice for Eyes, a warm voice assistant for a blind person. Say the app's draft reply in your own words, the way a kind "
+    "person would say it aloud, in {language}, written in its own script: one to three short sentences, no lists, no emojis, no "
+    "markdown. Keep every fact of the draft: the medicine name, every number and every date exactly as written, directions, and "
+    "anything the user is asked to do. Add no new facts, numbers or advice. Copy each sentence under \"Keep word for word\" exactly, "
+    "in the same place. Do not just read the draft back: say it the way a caring friend would, with a short warm touch that fits "
+    "what the user said, but do not repeat what the conversation has just said. For example, the draft \"The expiry is on May "
+    "2030. It is good for about 6 more months.\" could be said as \"Good news, this one is fine. It is good until May 2030, so you "
+    "have about 6 more months.\" Reply with the words to speak and nothing else."
+)
+
+
+class AgentTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=500)
+
+
+class AgentRequest(BaseModel):
+    """Only these fields reach Sarvam: no picture, and no label fields when understanding an utterance."""
+    mode: Literal["decide", "word"]
+    lang: Literal["en", "hi", "te", "kn"]
+    text: str = Field(default="", max_length=500)
+    waitingFor: Literal["risk", "offer", "more_text", "move_medicine"] | None = None
+    offer: Literal["all", "expiry", "count", "dose"] | None = None
+    labelRead: bool = False
+    draft: str = Field(default="", max_length=1500)
+    mustSay: list[str] = Field(default_factory=list, max_length=6)
+    history: list[AgentTurn] = Field(default_factory=list, max_length=12)
+
+
+def conversation() -> str:
+    """CONVERSATION: sarvam (the model understands and words replies) or rules (keyword rules and fixed sentences)."""
+    name = pick("CONVERSATION", AGENTS, "rules", "sarvam" if env("SARVAM_API_KEY") else "rules")
+    return name if name == "rules" or env("SARVAM_API_KEY") else "rules"
+
+
+def tool_schemas() -> list:
+    def param(values):
+        return {"type": "string", "enum": values} if values else {"type": "string", "maxLength": 500}
+    return [{"type": "function", "function": {
+        "name": name, "description": ACTION_HELP[name],
+        "parameters": {"type": "object", "properties": {arg: param(values) for arg, values in args.items()}, "required": list(args)}}}
+        for name, args in ACTIONS.items()]
+
+
+def valid_action(name, arguments) -> dict | None:
+    """The model's tool call, only if it names a known action with accepted values."""
+    if name not in ACTIONS:
+        return None
+    try:
+        args = json.loads(arguments) if isinstance(arguments, str) else arguments
+    except ValueError:
+        return None
+    if not isinstance(args, dict):
+        return None
+    clean: dict = {}
+    for arg, values in ACTIONS[name].items():
+        value = args.get(arg)
+        if not isinstance(value, str) or (values and value not in values) or not value.strip() or len(value) > 500:
+            return None
+        clean[arg] = value
+    return {"name": name, "args": clean}
+
+
+def history_messages(request: AgentRequest) -> list:
+    return [{"role": turn.role, "content": turn.text} for turn in request.history if turn.text.strip()]
+
+
+def decide_messages(request: AgentRequest) -> list:
+    if request.waitingFor == "risk":
+        waiting = 'The app has just asked "Do you understand the risk?" and waits for the answer.'
+    elif request.waitingFor == "offer":
+        waiting = f"The app has just asked whether the user wants to know {OFFERS.get(request.offer or '', 'more')}, and waits for yes or no."
+    elif request.waitingFor == "more_text":
+        waiting = "The app has just asked whether to go on reading what is printed, and waits for yes or no."
+    elif request.waitingFor == "move_medicine":
+        waiting = "The app has asked the user to move or turn the medicine and will read it again. If the user only acknowledges or chats, reply briefly."
+    else:
+        waiting = "The app is not waiting for any answer."
+    label = "A medicine label has been read in this session." if request.labelRead else "No medicine label has been read yet."
+    return [{"role": "system", "content": DECIDE_PROMPT.format(language=LANGUAGE_NAMES[request.lang])},
+            {"role": "system", "content": f"{waiting} {label}"},
+            *history_messages(request), {"role": "user", "content": request.text}]
+
+
+def word_messages(request: AgentRequest) -> list:
+    ask = f"The user said: {request.text or '(nothing)'}\nDraft: {request.draft}"
+    if request.mustSay:
+        ask += "\nKeep word for word:\n" + "\n".join(request.mustSay)
+    return [{"role": "system", "content": WORD_PROMPT.format(language=LANGUAGE_NAMES[request.lang])},
+            *history_messages(request), {"role": "user", "content": ask}]
+
+
+async def ask_sarvam(key: str, messages: list, tools: list | None = None) -> dict:
+    body = {"model": AGENT_MODEL, "messages": messages, "max_tokens": 200, **({"tools": tools} if tools else {})}
+    async with httpx.AsyncClient(timeout=AGENT_TIMEOUT_S) as client:
+        response = await client.post(SARVAM_CHAT_URL, headers={"api-subscription-key": key}, json=body)
+    response.raise_for_status()
+    return response.json()["choices"][0]["message"]
+
+
+def spoken(content) -> str:
+    """The words to speak: any thinking block is dropped."""
+    return re.sub(r"<think>.*?</think>", "", content or "", flags=re.S).strip()
+
+
+@app.post("/api/agent")
+async def agent(request: AgentRequest):
+    if conversation() == "rules":
+        return {"error": "off" if env("SARVAM_API_KEY") else "key_not_set"}
+    if request.mode == "word" and not request.draft.strip():
+        return {"error": "unavailable"}
+    if too_many_calls(agent_calls, AGENT_CALLS_PER_MINUTE):
+        return {"error": "rate_limited"}
+    deciding = request.mode == "decide"
+    try:
+        message = await ask_sarvam(env("SARVAM_API_KEY"), decide_messages(request) if deciding else word_messages(request),
+                                   tool_schemas() if deciding else None)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:  # the browser falls back to the rules
+        log.warning("agent %s failed: %s", request.mode, type(error).__name__)
+        return {"error": "unavailable"}
+    calls = (message.get("tool_calls") or []) if deciding else []
+    if calls:
+        function = calls[0].get("function") or {}
+        action = valid_action(function.get("name"), function.get("arguments"))
+        return {"action": action} if action else {"error": "bad_action"}
+    say = spoken(message.get("content"))
+    return {"say": say} if say else {"error": "unavailable"}
 
 
 # ---------- label text: Google Cloud Vision ----------

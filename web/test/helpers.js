@@ -18,7 +18,8 @@ export function reading(over = {}) {
 export const expired = (over = {}) => reading({ expiry: { year: 2026, month: 8, day: null }, ...over });
 export const noExpiry = (over = {}) => reading({ expiry: null, ...over });
 
-export function setup({ readings = [reading()], counts = null, cloud = null, cloudState, today = { year: 2026, month: 11, day: 28 }, dial = true } = {}) {
+// agent: { decide(request), word(request) } fakes Sarvam's model; word defaults to saying the draft as it is.
+export function setup({ readings = [reading()], counts = null, cloud = null, cloudState, today = { year: 2026, month: 11, day: 28 }, dial = true, agent = null } = {}) {
   let clock = 0;
   const said = [];
   const views = [];
@@ -30,6 +31,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
   const speechLanguages = [];
   let captures = 0;
   let countCalls = 0; // how often the strip model was asked
+  const agentRequests = []; // every request to the model, with its mode
   const queue = [...readings];
   const countQueue = counts ? [...counts] : null;
   let loading = null; // sentences matching this never start playing
@@ -68,10 +70,14 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
     setSpeechLanguage: (lang) => speechLanguages.push(lang),
     onView: (v) => views.push(v),
     log: () => {},
+    agent: agent ? {
+      decide: async (request) => { agentRequests.push({ mode: 'decide', ...request }); return agent.decide ? agent.decide(request) : null; },
+      word: async (request) => { agentRequests.push({ mode: 'word', ...request }); return agent.word ? agent.word(request) : { say: request.draft }; },
+    } : null,
   };
   const assistant = createAssistant(ports);
   return {
-    assistant, said, views, dialled, cloudCalls, speechLanguages, screensAtRead,
+    assistant, said, views, dialled, cloudCalls, speechLanguages, screensAtRead, agentRequests,
     duringNextRead: (act) => { reading_ = act; },
     captures: () => captures,
     countCalls: () => countCalls,

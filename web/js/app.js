@@ -6,7 +6,7 @@ import { isEcho } from './core/echo.js';
 import { LANGUAGES } from './core/language.js';
 import { render } from './core/templates.js';
 import { todayFrom } from './core/expiry.js';
-import { fetchSpeech, getStatus, postCloud } from './io/api.js';
+import { fetchSpeech, getStatus, postAgent, postCloud } from './io/api.js';
 import { createCamera } from './io/camera.js';
 import { createVision, toBase64 } from './io/vision.js';
 import { createStt } from './io/stt.js';
@@ -137,9 +137,14 @@ async function readForAnswer() {
   }
 }
 
+const agentFor = (status) => (status.agent
+  ? { decide: (request) => postAgent({ mode: 'decide', ...request }), word: (request) => postAgent({ mode: 'word', ...request }) }
+  : null);
+
 const ports = {
   capture: () => readForAnswer(),
   countTablets: null, // set when the server has a strip model configured
+  agent: null, // set when the server has the conversation agent (Sarvam's model) switched on
   say: async (text, lang, onStart) => {
     const result = await tts.say(text, lang, onStart);
     if (result === 'end' && flags.noVoice) {
@@ -306,6 +311,7 @@ window.addEventListener('offline', () => {
 });
 window.addEventListener('online', async () => {
   status = await getStatus();
+  ports.agent = agentFor(status);
   prepareVoice();
   if (settings.alwaysListening && !ui.muted) await startListening();
   redraw();
@@ -316,6 +322,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 redraw();
 status = await getStatus();
 ports.countTablets = status.visionFallback ? () => vision.countTablets() : null;
+ports.agent = agentFor(status);
 prepareVoice();
 if (!status.voice) flags.voice = 'unavailable';
 redraw();

@@ -1,0 +1,171 @@
+"""The conversation endpoint, with Sarvam's chat replies faked. The reply shapes are the ones two live calls
+returned on 2026-11-30 (openspec/changes/conversational-agent/design.md). No live calls are made."""
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import main
+
+client = TestClient(main.app)
+
+# As Sarvam returned them: a tool call for "ee tablet expiry eppudu?", and a reply for "artham ayyindi, thanks".
+TOOL_REPLY = {"content": None, "tool_calls": [{"id": "call-81ec05e7", "type": "function",
+                                               "function": {"name": "read_medicine", "arguments": "{\"topic\":\"expiry\"}"}}]}
+TALK_REPLY = {"content": "పర్వాలేదు! ఇంకేదైనా సహాయం కావాలంటే చెప్పండి.", "tool_calls": None}
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    for name in ["SARVAM_API_KEY", "CONVERSATION"]:
+        monkeypatch.delenv(name, raising=False)
+    main.agent_calls.clear()
+
+
+def sarvam(monkeypatch, reply):
+    """Fakes Sarvam; returns the list of (messages, tools) it was asked with."""
+    monkeypatch.setenv("SARVAM_API_KEY", "secret-key")
+    asked = []
+
+    async def fake(key, messages, tools=None):
+        asked.append((messages, tools))
+        assert key == "secret-key"
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(main, "ask_sarvam", fake)
+    return asked
+
+
+def decide(text="ee tablet expiry eppudu?", **extra):
+    return client.post("/api/agent", json={"mode": "decide", "lang": "te", "text": text, **extra}).json()
+
+
+# ---------- understood by the model, and actions it may take ----------
+def test_mixed_language_becomes_an_action(monkeypatch):
+    sarvam(monkeypatch, TOOL_REPLY)
+    assert decide() == {"action": {"name": "read_medicine", "args": {"topic": "expiry"}}}
+
+
+def test_talk_is_passed_on(monkeypatch):
+    sarvam(monkeypatch, TALK_REPLY)
+    assert decide("artham ayyindi, thanks") == {"say": TALK_REPLY["content"]}
+
+
+@pytest.mark.parametrize("function", [
+    {"name": "delete_everything", "arguments": "{}"},                      # not one of the actions
+    {"name": "read_medicine", "arguments": "{\"topic\":\"prescribe\"}"},    # a value that is not allowed
+    {"name": "read_medicine", "arguments": "{}"},                          # a value missing
+    {"name": "read_medicine", "arguments": "not json"},
+    {"name": "set_language", "arguments": "{\"language\":\"fr\"}"},
+])
+def test_unknown_action_is_refused(monkeypatch, function):
+    sarvam(monkeypatch, {"content": None, "tool_calls": [{"id": "c", "type": "function", "function": function}]})
+    assert decide() == {"error": "bad_action"}
+
+
+def test_every_action_is_offered_with_its_allowed_values(monkeypatch):
+    asked = sarvam(monkeypatch, TOOL_REPLY)
+    decide()
+    tools = {t["function"]["name"]: t["function"]["parameters"] for t in asked[0][1]}
+    assert set(tools) == {"read_medicine", "answer_question", "get_help", "set_language", "app_command", "describe_surroundings"}
+    assert tools["answer_question"]["properties"]["answer"]["enum"] == ["yes", "no"]
+    assert "dosage" in tools["read_medicine"]["properties"]["topic"]["enum"]
+    assert main.valid_action("describe_surroundings", {"question": "where is the door?"}) == {"name": "describe_surroundings", "args": {"question": "where is the door?"}}
+
+
+# ---------- what goes to Sarvam ----------
+def test_decide_carries_language_waiting_and_history_but_no_label_fields(monkeypatch):
+    asked = sarvam(monkeypatch, TOOL_REPLY)
+    decide("sare", waitingFor="offer", offer="expiry", labelRead=True,
+           history=[{"role": "user", "text": "what is this tablet"}, {"role": "assistant", "text": "This is Dolo 650."}],
+           label={"name": "Crocin", "expiry": "2027-02"}, imageJpeg="aGk=")  # fields the endpoint does not accept
+    messages, tools = asked[0]
+    sent = json.dumps(messages, ensure_ascii=False)
+    assert "Telugu" in messages[0]["content"] and "the expiry date" in messages[1]["content"]
+    assert "A medicine label has been read" in messages[1]["content"]
+    assert [m["role"] for m in messages[2:]] == ["user", "assistant", "user"] and messages[-1]["content"] == "sare"
+    assert "Crocin" not in sent and "2027" not in sent and "aGk=" not in sent, "no label fields and no picture"
+    assert all(isinstance(m["content"], str) for m in messages), "text only"
+    assert tools
+
+
+def test_word_carries_the_draft_and_the_sentences_to_keep_and_no_tools(monkeypatch):
+    asked = sarvam(monkeypatch, {"content": "<think>x</think>Sure! It expires in February 2027.", "tool_calls": TOOL_REPLY["tool_calls"]})
+    reply = client.post("/api/agent", json={"mode": "word", "lang": "en", "text": "when does it expire",
+                                            "draft": "The expiry is on February 2027.", "mustSay": ["Please get a new one."]}).json()
+    assert reply == {"say": "Sure! It expires in February 2027."}, "a tool call is ignored when wording, and thinking is dropped"
+    messages, tools = asked[0]
+    assert tools is None
+    assert "Draft: The expiry is on February 2027." in messages[-1]["content"] and "Keep word for word:\nPlease get a new one." in messages[-1]["content"]
+
+
+def test_history_is_limited(monkeypatch):
+    sarvam(monkeypatch, TALK_REPLY)
+    many = [{"role": "user", "text": "hi"}] * 13
+    assert client.post("/api/agent", json={"mode": "decide", "lang": "en", "text": "hi", "history": many}).status_code == 422
+    assert client.post("/api/agent", json={"mode": "decide", "lang": "en", "text": "x" * 501}).status_code == 422
+
+
+# ---------- rules when the model is unavailable ----------
+def test_no_key_or_switched_off(monkeypatch):
+    assert decide() == {"error": "key_not_set"}
+    assert client.get("/api/status").json()["agent"] is False
+    asked = sarvam(monkeypatch, TOOL_REPLY)
+    assert client.get("/api/status").json()["agent"] is True, "on by default when the Sarvam key is set"
+    monkeypatch.setenv("CONVERSATION", "rules")
+    assert decide() == {"error": "off"} and asked == []
+    assert client.get("/api/status").json()["agent"] is False
+
+
+def test_asked_for_but_no_key(monkeypatch):
+    monkeypatch.setenv("CONVERSATION", "sarvam")
+    assert decide() == {"error": "key_not_set"}
+    assert client.get("/api/status").json()["agent"] is False
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout("slow"), httpx.ConnectError("down"), KeyError("choices")])
+def test_slow_or_failing_model(monkeypatch, failure):
+    sarvam(monkeypatch, failure)
+    assert decide() == {"error": "unavailable"}
+
+
+def test_empty_reply_or_empty_draft(monkeypatch):
+    asked = sarvam(monkeypatch, {"content": "  ", "tool_calls": None})
+    assert decide() == {"error": "unavailable"}
+    assert client.post("/api/agent", json={"mode": "word", "lang": "en", "draft": " "}).json() == {"error": "unavailable"}
+    assert len(asked) == 1, "an empty draft is not sent"
+
+
+def test_rate_limited(monkeypatch):
+    sarvam(monkeypatch, TALK_REPLY)
+    for _ in range(main.AGENT_CALLS_PER_MINUTE):
+        assert "say" in decide()
+    assert decide() == {"error": "rate_limited"}
+
+
+def test_the_key_goes_only_in_the_header(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "secret-key")
+    seen = {}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            seen["timeout"] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, url, headers, json):
+            seen.update(url=url, headers=headers, body=json)
+            return httpx.Response(200, json={"choices": [{"message": TOOL_REPLY}]}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    assert decide()["action"]["name"] == "read_medicine"
+    assert seen["url"] == main.SARVAM_CHAT_URL and seen["headers"] == {"api-subscription-key": "secret-key"}
+    assert seen["body"]["model"] == "sarvam-105b-conversations" and seen["timeout"] == main.AGENT_TIMEOUT_S
+    assert "secret-key" not in json.dumps(seen["body"])

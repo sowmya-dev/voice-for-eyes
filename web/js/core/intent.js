@@ -66,6 +66,7 @@ export function route(text) {
   if (IDENTIFY.test(t)) return make('identify', 'all');
   if (GENERAL.test(t) && !MEDICAL.test(t)) return make('general');
   if (namedLanguage(t)) return make('language');
+  if (acknowledgement(t)) return make('acknowledge');
   if (isConfirm(t)) return make('yes');
   return make('unknown');
 }
@@ -82,6 +83,27 @@ export function namedLanguage(text) {
   return short || /speak|talk|language|switch|bolo|matlad|maatlad|matanad|maatanaad|maatad|बोल|మాట్లాడ|ಮಾತ|भाषा/u.test(t) ? found : null;
 }
 
+// Acknowledgements, used when the conversation agent is unavailable. Polite words around them do not matter.
+const UNDERSTAND = ['understood', 'i understand', 'i understood', 'understand', 'got it', 'noted', 'samajh gaya', 'samajh gayi', 'samajh gaye',
+  'samajh aaya', 'samajh aa gaya', 'samjha', 'samjhi', 'artham ayyindi', 'ardham ayyindi', 'arthamaindi', 'ardhamaindi', 'artham aindi',
+  'ardham aindi', 'artha aaytu', 'artha aayitu', 'gottaytu', 'gothaytu', 'समझ गया', 'समझ गई', 'समझ आया', 'అర్థమైంది', 'అర్థం అయింది',
+  'అర్థం అయ్యింది', 'అర్ధమైంది', 'ಅರ್ಥ ಆಯ್ತು', 'ಅರ್ಥವಾಯಿತು', 'ಗೊತ್ತಾಯ್ತು'].map(clean);
+const AGREE = ['ok', 'okay', 'okey', 'k', 'alright', 'all right', 'fine', 'sure', 'sare', 'sari', 'hn', 'hnn', 'haa', 'theek hai', 'thik hai',
+  'theek', 'accha', 'acha', 'achha', 'ठीक है', 'अच्छा', 'సరే', 'ಸರಿ'].map(clean);
+const FILLER = ['hmm', 'hm', 'hmmm', 'mm', 'umm'].map(clean);
+const POLITE = new Set(['thanks', 'thank', 'you', 'ji', 'andi', 'garu', 'sir', 'madam', 'dhanyavaad', 'dhanyavad', 'shukriya', 'very', 'much',
+  'so', 'then', 'धन्यवाद', 'शुक्रिया', 'जी', 'ధన్యవాదాలు', 'అండి', 'ಧನ್ಯವಾದ', 'ಧನ್ಯವಾದಗಳು']);
+
+// 'understand', 'agree' or 'filler' for a short acknowledgement such as "artham ayyindi" or "okay thank you"; otherwise null.
+export function acknowledgement(text) {
+  const words = clean(text).split(' ').filter((w) => w && !POLITE.has(w));
+  if (!words.length || words.length > 4) return null;
+  const said = words.join(' ');
+  if (UNDERSTAND.includes(said)) return 'understand';
+  if (AGREE.includes(said)) return 'agree';
+  return FILLER.includes(said) ? 'filler' : null;
+}
+
 const YES = ['yes', 'yeah', 'haan', 'han', 'howdu', 'haudu', 'avunu', 'aama', 'हाँ', 'हां', 'ಹೌದು', 'అవును', 'ஆம்'].map(clean);
 const NO = ['no', 'not', 'nope', 'nahi', 'nahin', 'illa', 'ledu', 'kaadu', 'नहीं', 'ನಹೀ', 'ಇಲ್ಲ', 'కాదు', 'లేదు'].map(clean);
 
@@ -92,6 +114,11 @@ export function isConfirm(text) {
 }
 
 export const isNo = (text) => clean(text).split(' ').some((w) => NO.includes(w));
+
+// Agreeing to an offer: yes, or okay, sare, hn and the like.
+export const agrees = (text) => isConfirm(text) || acknowledgement(text) === 'agree';
+// Answering "Do you understand the risk?": yes, or a word of understanding or agreement. "Hmm" is not enough.
+export const confirmsRisk = (text) => isConfirm(text) || ['understand', 'agree'].includes(acknowledgement(text));
 
 const COMMANDS = {
   back: ['back', 'go back', 'पीछे', 'वापस', 'peeche', 'piche', 'వెనుకకు', 'ಹಿಂದೆ'],

@@ -168,10 +168,11 @@ test('Years left: more than N years', async () => {
   assert.match(await expiryAnswer(at(2029, 2, 28)), /^The expiry is on .*\. It is good for more than 2 years\.$/);
 });
 
-test('Expiry not read: the system says it cannot read the expiry date', async () => {
+test('Expiry not read: the system says the expiry date is not found', async () => {
   const t = setup({ readings: [noExpiry()] });
   await t.hear('When does it expire?');
-  assert.ok(t.said.some((s) => /^I can read: Dolo 650\. I can't read the expiry date\./.test(s.text)), t.text());
+  assert.ok(t.said.some((s) => /^I can read: Dolo 650\. The expiry date is not found\./.test(s.text)), t.text());
+  assert.doesNotMatch(t.text(), /can't read the expiry/);
 });
 
 test('Expiry question within one month: no separate notice, other answers keep it', async () => {

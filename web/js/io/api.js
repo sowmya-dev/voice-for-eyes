@@ -1,5 +1,5 @@
 // Calls to the app server. Keys live there; the browser only learns whether they are set.
-const NOTHING = { voice: false, cloud: false, visionFallback: false, textReader: 'device', reachable: false };
+const NOTHING = { voice: false, cloud: false, visionFallback: false, textReader: 'device', agent: false, reachable: false };
 
 export async function getStatus() {
   try {
@@ -22,6 +22,12 @@ async function post(path, body, timeoutMs) {
 }
 
 export const postCloud = (request) => post('/api/cloud', request, 30000);
+
+// The conversation agent: the model's decision or its wording. Null means the app uses its own rules and sentences.
+export async function postAgent(request) {
+  const result = await post('/api/agent', request, 4500);
+  return result.error ? null : result;
+}
 
 // Sarvam's voice for one reply, as WAV bytes. Null means the browser must stand in.
 export async function fetchSpeech(text, lang, pace) {

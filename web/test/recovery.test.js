@@ -5,6 +5,8 @@ import { cueFor } from '../js/core/guidance.js';
 
 const cutLeft = () => noExpiry({ lines: [{ text: 'Dolo 650', score: 0.9, box: { x: 2, y: 300, w: 600, h: 60 } }] });
 const FINAL = /can't confirm.*ask someone to check/;
+// Only the expiry missing: the final message says it is not found, for the medicine that was read.
+const NO_EXPIRY = /^The expiry date of Dolo 650 is not found\. Please ask someone to check it before you take this medicine\.$/;
 const STILL = /Hold it there, I'm still reading the rest/;
 const asked = (t) => t.said.filter((s) => !STILL.test(s.text)); // what is said apart from the still-reading line
 const READS_PER_BUDGET = 9; // a 17 s budget at 2 s per fake read
@@ -22,7 +24,8 @@ test('partly read label: 17 seconds of reading, then the exact sentence with one
   assert.match(t.said[0].text, STILL, 'it says it is still reading before it asks');
   assert.equal(t.said.filter((s) => STILL.test(s.text)).length, 1, 'only once');
   assert.ok(asked(t)[0].at >= 17000, `read only ${asked(t)[0].at} ms`);
-  assert.match(asked(t)[0].text, /^I can read: Dolo 650\. I can't read this\. Move the medicine (left|right) so I can see the expiry date\./);
+  assert.match(asked(t)[0].text, /^I can read: Dolo 650\. The expiry date is not found\. Move the medicine (left|right) so I can see it\./);
+  assert.doesNotMatch(t.text(), /can't read the expiry|can't read this/);
   const first = t.views.find((v) => v.screen === '5');
   assert.equal(first.attempt, 1);
   assert.equal(first.direction, 'right', 'a rear camera: cut at the left edge means move right');
@@ -43,7 +46,7 @@ test('Back to the landing screen: partly read still gets three requests, the car
   const attempts = [...new Set(t.views.filter((v) => v.attempt).map((v) => `${v.screen}:${v.attempt}/${v.attempts}`))];
   assert.deepEqual(attempts, ['5:1/3', '5b:2/3', '5b:3/3']);
   assert.equal(t.said.filter((s) => /Move the medicine/.test(s.text)).length, 3);
-  assert.match(t.said.at(-1).text, FINAL);
+  assert.match(t.said.at(-1).text, NO_EXPIRY, 'Expiry still not found: the name is known, the expiry is not');
   assert.equal(t.view().screen, '1', 'back to the landing screen');
   const asking = t.views.find((v) => v.screen === '5');
   assert.equal(asking.tiles?.name, 'Dolo 650', 'the name stays on the card while the expiry is asked for');
@@ -114,7 +117,7 @@ test('take photo counts as an attempt, later pauses, continue resumes', async ()
   assert.match(t.text(), /Taking a photo in 3, 2, 1\./);
   const shot = t.views.find((v) => v.screen === '5c');
   assert.equal(shot.attempt, 2);
-  assert.match(t.said.at(-1).text, FINAL);
+  assert.match(t.said.at(-1).text, NO_EXPIRY);
 });
 
 test('unclear speech ladder: repeat or quieter, then label with a confirm, then repeat the question', async () => {

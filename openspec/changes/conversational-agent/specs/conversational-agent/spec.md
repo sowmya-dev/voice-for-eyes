@@ -40,15 +40,15 @@ The model SHALL act only through these actions: read the medicine (what it is, e
 - **THEN** the utterance is handled by the keyword rules
 
 ### Requirement: Natural replies around fixed facts
-When the agent is available, the system SHALL have the model word what it says, naturally and in the session language, from the draft the rules produce. The model SHALL keep every number of the draft and add none, and SHALL keep every date exactly as the draft writes it. Medicine facts SHALL come only from the label actions. Safety sentences (the expired warning and expiry notices, the emergency and unwell instructions, dosage text and refusals, "please consult a doctor or pharmacist", the risk question and the final "ask someone to check" message) SHALL be spoken word for word and in their place, and dosage and safety answers SHALL NOT be reworded at all. Replies SHALL be plain and to the point, like a person answering: no small talk before or after an answer (no greeting, "good news" or "let me know if you need anything else" around it); a warm word only where it carries meaning.
+When the agent is available, the system SHALL have the model word what it says, naturally and in the session language, from the draft the rules produce. The model SHALL keep every number of the draft and add none, and SHALL keep every date exactly as the draft writes it. Medicine facts SHALL come only from the label actions. Safety sentences (the expired warning and expiry notices, the emergency and unwell instructions, dosage text and refusals, "please consult a doctor or pharmacist", the risk question and the final "ask someone to check" message) SHALL be spoken word for word and in their place, and dosage and safety answers SHALL NOT be reworded at all. Replies SHALL sound like a person in conversation: a short, natural opening before the answer and a short, friendly closing after it, worded differently from one reply to the next. Dosage and safety answers, which are not worded, have none.
 
 #### Scenario: Natural expiry answer
 - **WHEN** the medicine expires in 5 months and the user asks when it expires
 - **THEN** the reply is worded by the model and contains the expiry date and the 5 months, and no other number
 
-#### Scenario: No small talk around answers
+#### Scenario: Small talk around answers
 - **WHEN** the model is asked to word an answer
-- **THEN** it is told to answer plainly, with no greeting before it and no offer of more help after it
+- **THEN** it is told to open and close it the way a person would, without repeating the opening or closing it has just used
 
 #### Scenario: Warning word for word
 - **WHEN** the medicine has expired
@@ -63,11 +63,11 @@ When the agent is available, the system SHALL have the model word what it says, 
 - **THEN** the reply says the expiry date is not found, and never that it cannot read it
 
 ### Requirement: Conversation like a person
-When the agent is available, the system SHALL answer briefly, as a person would, acknowledgements ("understood", "artham ayyindi", "sare", "hn", "theek hai"), greetings, thanks, "how are you", "who are you" or "what can you do", and goodbyes the way a person would, in the session language, without reading the label, without saying it could not hear, and without adding an offer of more help to every reply. What it says in the conversation SHALL contain no medicine fact and no medical advice. With an offer waiting, agreement SHALL count as yes and a plain acknowledgement SHALL close the offer; with the risk question waiting, a word of understanding SHALL confirm it; while the app waits for the medicine to be moved, it SHALL reply and then read the label again.
+When the agent is available, the system SHALL answer, as a person would, acknowledgements ("understood", "artham ayyindi", "sare", "hn", "theek hai"), greetings, thanks, "how are you", "who are you" or "what can you do", and goodbyes the way a person would, in the session language, without reading the label and without saying it could not hear. Like a person, it MAY keep the conversation going with a short follow-up, such as an offer to help with the strip. What it says in the conversation SHALL contain no medicine fact and no medical advice. With an offer waiting, agreement SHALL count as yes and a plain acknowledgement SHALL close the offer; with the risk question waiting, a word of understanding SHALL confirm it; while the app waits for the medicine to be moved, it SHALL reply and then read the label again.
 
 #### Scenario: Acknowledged
 - **WHEN** after an answer that offers nothing more, the user says "artham ayyindi"
-- **THEN** the system acknowledges it briefly in Telugu, such as "సరే.", and does not read the label
+- **THEN** the system acknowledges it naturally in Telugu, and may add a short follow-up, without reading the label
 
 #### Scenario: Small talk
 - **WHEN** the user says "hello, how are you?"

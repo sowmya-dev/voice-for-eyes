@@ -96,6 +96,37 @@ When a strip model is configured, the system SHALL count the visible tablets onc
 - **WHEN** the user says they took a tablet
 - **THEN** the remembered count is forgotten and the next count question reads the camera
 
+### Requirement: Medicines shown earlier
+The system SHALL keep every medicine shown in the session, each with everything read from it (its entries, dates and count), until the user says "start over". When the user names a medicine shown earlier that is not the one in front of the camera, the system SHALL answer about it from what was kept, without reading the camera, through the same safety rules, saying which medicine the answer is about. When the user asks about a date ("which one expires in March 2027?", "the one made in 2024"), the system SHALL answer with the medicine or medicines shown whose expiry or manufacturing date matches, or say that none does. When asked which medicines were shown, it SHALL name them. When the user names a medicine that was not shown, the system SHALL say it has not seen it in this session.
+
+#### Scenario: Earlier medicine by name
+- **WHEN** the user showed Spasmonil, then Okacet, and while holding Okacet asks "When does the Spasmonil expire?"
+- **THEN** Spasmonil's expiry is given from what was kept, and the camera is not read
+
+#### Scenario: Earlier medicine, expired
+- **WHEN** the medicine named earlier has expired
+- **THEN** the expired warning is given first, as for any answer
+
+#### Scenario: Asked by date
+- **WHEN** the user showed Spasmonil (expiry November 2027) and Okacet (expiry March 2029) and asks "which one expires in 2029?"
+- **THEN** the system says Okacet
+
+#### Scenario: No match for the date
+- **WHEN** no medicine shown has a date that matches
+- **THEN** the system says none of the medicines shown matches
+
+#### Scenario: Which medicines were shown
+- **WHEN** the user asks "what medicines have I shown you?"
+- **THEN** the system names every medicine shown in the session
+
+#### Scenario: Not shown
+- **WHEN** the user asks about Crocin and no Crocin was shown in the session
+- **THEN** the system says it has not seen Crocin in this session
+
+#### Scenario: Forgotten on start over
+- **WHEN** the user says "start over" and then asks about a medicine shown before
+- **THEN** the system says it has not seen it
+
 ### Requirement: Session state kept and shown
 The system SHALL keep everything it has learnt and answered in the session (the label fields, the count, and each question with its answer) until the user says "start over", and SHALL show every known label field and the count on the card of each medicine answer.
 

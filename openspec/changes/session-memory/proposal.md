@@ -4,6 +4,7 @@
 Follow-ups and repeated questions need the current session's context, without keeping it.
 
 ## What Changes
+- Every medicine shown in the session is kept, and can be asked about later by name or by date, without showing it again.
 - A different name, expiry or count is a different strip: nothing about the earlier strip is carried over, and the app says it is a different strip.
 - RAM-only memory of the last label and a question-answer queue.
 - Replay of answers to repeated questions about the same label.

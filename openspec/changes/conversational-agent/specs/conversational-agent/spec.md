@@ -25,7 +25,7 @@ When the conversation agent is available, the system SHALL send each utterance t
 - **THEN** the system asks a short question to find out which one, and runs no action
 
 ### Requirement: Actions chosen by the model
-The model SHALL act only through these actions: read the medicine (what it is, expiry, dosage, how many are left, what it contains, a description, everything printed, nutrition, warnings or safety, which medicine to take, a tablet taken, another one taken, or any other printed detail, named in the user's words), answer the app's question (yes or no), get help (emergency or unwell), change the language, run a command (start over, back, later, continue, take a photo, open settings, next) and describe the surroundings. Each action SHALL run the same steps as the matching keyword intent, so screens, retries, memory and the safety rules behave the same whichever way an action was chosen. An action the app does not know, or with values it does not accept, SHALL be ignored and the keyword rules used.
+The model SHALL act only through these actions: read the medicine (what it is, expiry, dosage, how many are left, what it contains, a description, everything printed, nutrition, warnings or safety, which medicine to take, a tablet taken, another one taken, or any other printed detail, named in the user's words; about the medicine in front of the camera or one shown earlier, named as listed; or which medicine shown matches a date the user gives), answer the app's question (yes or no), get help (emergency or unwell), change the language, run a command (start over, back, later, continue, take a photo, open settings, next) and describe the surroundings. Each action SHALL run the same steps as the matching keyword intent, so screens, retries, memory and the safety rules behave the same whichever way an action was chosen. An action the app does not know, or with values it does not accept, SHALL be ignored and the keyword rules used.
 
 #### Scenario: Action from free speech
 - **WHEN** the user says "can you check if this one is still okay to use?"
@@ -34,6 +34,10 @@ The model SHALL act only through these actions: read the medicine (what it is, e
 #### Scenario: Printed detail
 - **WHEN** the user says "how much does this strip cost?"
 - **THEN** the printed-detail action is called with what was asked, and the M.R.P. printed on the strip is given
+
+#### Scenario: Earlier medicine
+- **WHEN** the user says "and the first one I showed you, is that still okay?" after showing Spasmonil and then Okacet
+- **THEN** the action names Spasmonil, and Spasmonil's expiry is given from what was kept
 
 #### Scenario: Command in a sentence
 - **WHEN** the user says "let's begin again from the start"
@@ -139,7 +143,7 @@ Emergency and unwell words SHALL be recognised by the keyword rules before the m
 - **THEN** the help instruction is given
 
 ### Requirement: What goes to Sarvam
-The system SHALL send Sarvam only the text of the utterance, the session language, what the app is waiting for, whether a label has been read and the labels of its entries, the last 12 turns of the conversation, and, when a reply is worded, the app's draft and the mesh of entries read. It SHALL NOT send pictures, and when asking the model to understand an utterance it SHALL send the labels of the entries read (such as "Batch No.", "Expiry Date") but not their values, beyond what was already said aloud in the conversation, so the model knows what can be asked but has no facts of its own to answer a medicine question with.
+The system SHALL send Sarvam only the text of the utterance, the session language, what the app is waiting for, whether a label has been read and the labels of its entries, the names of the medicines shown in the session, the last 12 turns of the conversation, and, when a reply is worded, the app's draft and the mesh of entries read. It SHALL NOT send pictures, and when asking the model to understand an utterance it SHALL send the labels of the entries read (such as "Batch No.", "Expiry Date") but not their values, beyond what was already said aloud in the conversation, so the model knows what can be asked but has no facts of its own to answer a medicine question with.
 
 #### Scenario: No picture
 - **WHEN** the model is asked to understand an utterance or word a reply

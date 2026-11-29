@@ -57,6 +57,11 @@ nginx :3000 proxies /ws/stt and /api/* to backend :8000; SARVAM_API_KEY, ROBOFLO
 - **Plain English:** Reading label text and finding pockets are two jobs. Each has a small table of engines with the same inputs and outputs; a setting picks one, so Google Cloud Vision and the device reader, or the Roboflow YOLO model and "off", are swapped without code changes. A new engine is one more adapter in the table.
 - **Pseudo-technical:** `server: TEXT_READERS = {google: read_with_google}; POCKET_DETECTORS = {roboflow: detect_strip}; text_reader() = TEXT_READER in {google, device} else default; status -> {textReader, visionFallback}. browser: readers = {google: readCloud(colour frames), device: readOriented(PaddleOCR copies)}; read = readers[status.textReader] ?? device, falling back to device on null`
 
+### 12. Cloud Vision reads a raw frame and the cleaned copy
+- **Status:** Agreed (user, 2026-11-29: "is image cleaning and noise cleaning even working?")
+- **Plain English:** The cleaning worked (it picked the sharp frames and made the cleaned copies in about 0.6 s for 7 frames) but, with Cloud Vision, its copies were thrown away: Cloud Vision was sent two raw frames that make the same mistakes. Measured on 2026-11-29 with simulated hand-held captures of five dataset photos (7 frames each, shifted, tilted, noisy, some blurred, run through the app's own cleanup): on four, the raw frame and the cleaned copies all read every value. On the truly blurred Okacet carton they failed differently: the raw frame read the expiry "MAR,29" but the price as "20.10"; the cleaned enhanced copy read "MAR 29" and "20.16". So Cloud Vision now gets the sharpest raw frame and the enhanced cleaned copy, and a field must read the same in both: the expiry is accepted, the doubtful price is not. The camera asks for 1920 px instead of 1280, because full resolution read the blurred dates better than a smaller copy. Still two images per read.
+- **Pseudo-technical:** `readCloud(colour, cleaned): pages = post([jpeg(colour[used[0]]), jpeg(cleaned.enhanced, scale 2)]); boxes of the enhanced page / 2; agree(pages.map(extractFields)); camera MAX_WIDTH = 1920`
+
 ## High-level architecture flow
 ```text
 docker compose up -> nginx :3000 -> browser loads app and models -> cached

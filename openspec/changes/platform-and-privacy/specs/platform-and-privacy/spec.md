@@ -72,7 +72,7 @@ Speech-to-text for English, Hindi, Telugu and Kannada SHALL use Sarvam's realtim
 - **THEN** the system states that voice input is unavailable
 
 ### Requirement: Label text reading
-When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHALL read label text with Google Cloud Vision document text detection, called from the app server on the two sharpest original colour frames, and SHALL accept a field only when both frames agree. Cloud Vision reads text in any direction, so a vertical name and a horizontal expiry SHALL be read in one look. Otherwise, and whenever Cloud Vision fails, takes longer than 10 seconds or reaches 20 calls a minute, OCR SHALL run in the browser on the user's device with PaddleOCR PP-OCRv5 Mobile. The key SHALL stay on the server.
+When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHALL read label text with Google Cloud Vision document text detection, called from the app server on two differently made pictures of the label: the sharpest original colour frame, and the cleaned copy (the sharpest frames aligned, averaged, contrast-enhanced, sharpened and enlarged), and SHALL accept a field only when both agree. The camera SHALL be asked for frames up to 1920 pixels wide. Cloud Vision reads text in any direction, so a vertical name and a horizontal expiry SHALL be read in one look. Otherwise, and whenever Cloud Vision fails, takes longer than 10 seconds or reaches 20 calls a minute, OCR SHALL run in the browser on the user's device with PaddleOCR PP-OCRv5 Mobile. The key SHALL stay on the server.
 
 #### Scenario: Offline label
 - **WHEN** a label is read with no network, or with no Cloud Vision key
@@ -80,7 +80,11 @@ When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHAL
 
 #### Scenario: Read by Cloud Vision
 - **WHEN** the key is set and a label is read
-- **THEN** the two sharpest colour frames are read by Cloud Vision and a field is accepted only when both agree
+- **THEN** the sharpest colour frame and the cleaned copy are read by Cloud Vision and a field is accepted only when both agree
+
+#### Scenario: Blurred label
+- **WHEN** a blurred label makes the raw frame misread the price and the cleaned copy read it correctly
+- **THEN** the two disagree, so no price is spoken, while the expiry that both read the same is accepted
 
 #### Scenario: Vertical name, horizontal expiry, read by the cloud
 - **WHEN** a bold coloured name runs along the strip and the expiry runs across it

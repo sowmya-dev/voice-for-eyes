@@ -6,11 +6,15 @@ Answers questions about medicines and food from printed labels in short spoken r
 ## ADDED Requirements
 
 ### Requirement: Identify medicine
-The system SHALL answer an identification question briefly, danger first, in the user's language, with the medicine name, purpose, expiry and quantity that are available.
+The system SHALL answer an identification question briefly, danger first, in the user's language, with the medicine name, purpose, expiry and quantity that are available. The medicine name SHALL be the brand name (such as "Spasmonil"), not the generic line that names the ingredients and the dosage form (such as "Dicyclomine Hydrochloride and Paracetamol Tablets"), even when the generic line is printed larger.
 
 #### Scenario: What is this tablet
 - **WHEN** the user shows a readable, unexpired strip and asks "What is this tablet?"
 - **THEN** the system speaks a reply like "Dolo 650, a fever tablet. Expires in three months. Three tablets."
+
+#### Scenario: Brand, not the generic line
+- **WHEN** a carton prints "Dicyclomine Hydrochloride and Paracetamol Tablets" in large letters above the brand "Spasmonil"
+- **THEN** the medicine is named Spasmonil
 
 ### Requirement: Purpose from bundled table
 The system SHALL take a medicine's purpose only from an ingredient table bundled with the app, and whenever it states a purpose, SHALL ask the user to confirm with a doctor or pharmacist before taking it.
@@ -142,7 +146,7 @@ Replies SHALL sound like a person talking. With the conversation agent they are 
 - **THEN** no offer is made
 
 ### Requirement: Count from the printed total
-The label and the strip SHALL be used together. The system SHALL read the printed pack size from the label (such as "10 Tablets", "10 Capsules", "1 x 10", "10x10 Tablets" or "Strip of 10"), keep it with the remembered label, and, when no full-pocket count is available but the strip model reports empty pockets in two agreeing frames, SHALL give the printed total minus the empty pockets, saying how it was worked out ("The strip holds 10. I can see 3 used, so 7 should be left."). If the empty pockets are known but the printed total is not, the system SHALL ask the user to show the side that says how many the strip holds, read it, and then answer. It SHALL NOT give a count when more pockets are empty than the strip holds.
+The label and the strip SHALL be used together. The system SHALL read the printed pack size from the label (such as "10 Tablets", "10 Capsules", "1 x 10", "10x10 Tablets", "20 x 7 x 10 Tablets" (the last number is the count in one strip) or "Strip of 10"), keep it with the remembered label, and, when no full-pocket count is available but the strip model reports empty pockets in two agreeing frames, SHALL give the printed total minus the empty pockets, saying how it was worked out ("The strip holds 10. I can see 3 used, so 7 should be left."). If the empty pockets are known but the printed total is not, the system SHALL ask the user to show the side that says how many the strip holds, read it, and then answer. It SHALL NOT give a count when more pockets are empty than the strip holds.
 
 #### Scenario: Worked out from the print
 - **WHEN** the label says "10 Tablets" and both frames show 3 empty pockets
@@ -151,6 +155,10 @@ The label and the strip SHALL be used together. The system SHALL read the printe
 #### Scenario: Printed total not read yet
 - **WHEN** 3 empty pockets are seen but the printed total has not been read
 - **THEN** the system asks to see the side with the pack size, reads it, and then gives the count
+
+#### Scenario: Pack size in three parts
+- **WHEN** the carton prints "20 x 7 x 10 Tablets"
+- **THEN** the printed total for one strip is 10
 
 #### Scenario: Pack size written as 1 x 10
 - **WHEN** the label says "1 x 10 Tablets" or "Strip of 10 Capsules"
@@ -190,6 +198,10 @@ The system SHALL keep every line of text that two copies agree on, with its lett
 ### Requirement: Every printed entry
 The system SHALL gather every labelled entry it can read on a label, with no fixed list of fields: each printed label with its value, such as "Batch No." AT2408, "Mfg Lic. No." M/667/2015, "Mfg Date" AUG. 2024, "Expiry Date" JUL. 2026, "M.R.P." 210.00, "Colour" or "Storage". A label and its value SHALL be paired whether they are joined by a colon, printed side by side in columns, or the value is printed below the label. Each value that is a date SHALL be parsed and tagged as the expiry, the manufacturing date or another date. Entries read the same by two copies SHALL be kept with the remembered label for the session, added to across reads, and dropped with a different strip. When the user asks about a printed detail ("What is the batch number?", "How much does it cost?", "When was it made?"), the system SHALL answer from the matching entry as printed, or say that it is not found on the label. Expiry and dosage questions keep their own rules.
 
+#### Scenario: Label and value run together
+- **WHEN** a machine prints "B. NO. 6N40070", "RS. 74. 77" or "B.No.GST41114" with no colon
+- **THEN** the entries Batch = 6N40070, price = 74.77 and Batch = GST41114 are kept
+
 #### Scenario: Columns without colons
 - **WHEN** "Batch No." and "AT2408" are printed side by side
 - **THEN** the entry Batch No. = AT2408 is kept
@@ -211,7 +223,7 @@ The system SHALL gather every labelled entry it can read on a label, with no fix
 - **THEN** the system says it is not found on the label and guesses nothing
 
 ### Requirement: Composition and description
-The system SHALL read, agree across copies and remember with the label: the composition (the lines after "Composition" or "Each tablet contains", with their strengths), the generic or chemical name line (such as "Paracetamol Tablets IP 650 mg") and the maker. When the user asks what the medicine contains, what it is made of, or its chemical or generic name, the system SHALL answer from the printed composition, else the printed generic name, else the ingredient found on the label, and otherwise say it cannot read it. When the user asks to be told about the medicine, the system SHALL describe it in a few plain sentences: what it is and what it is for, its generic name, what it contains, who makes it, the expiry and the pack size, each only when read. These answers SHALL come from the remembered label when it is there, and SHALL follow the expired-warning rules.
+The system SHALL read, agree across copies and remember with the label: the composition (the lines after "Composition" or "Each tablet contains", with their strengths, or else the generic line that names the ingredients and ends with the dosage form, even across two lines, such as "Silodosin 8 mg and Dutasteride 0.5 mg Capsules"), the generic or chemical name line (such as "Paracetamol Tablets IP 650 mg") and the maker. When the user asks what the medicine contains, what it is made of, or its chemical or generic name, the system SHALL answer from the printed composition, else the printed generic name, else the ingredient found on the label, and otherwise say it cannot read it. When the user asks to be told about the medicine, the system SHALL describe it in a few plain sentences: what it is and what it is for, its generic name, what it contains, who makes it, the expiry and the pack size, each only when read. These answers SHALL come from the remembered label when it is there, and SHALL follow the expired-warning rules.
 
 #### Scenario: Composition printed
 - **WHEN** the label says "Composition: Each tablet contains Paracetamol IP 650 mg" and the user asks "What does it contain?"

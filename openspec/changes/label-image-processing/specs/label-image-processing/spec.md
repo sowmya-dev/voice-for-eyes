@@ -142,6 +142,25 @@ The system SHALL support a pocket detector that finds tablets and capsules by na
 - **WHEN** `POCKET_DETECTOR` is not set
 - **THEN** SAM 3 is not called
 
+### Requirement: Label read by two readers
+When the conversation agent is available, the text read from a label SHALL also be read by Sarvam's model, which returns the brand name, the generic line, the per-strip count and every label with its value as it understands the layout, values out of line with their labels included. Nothing the model returns SHALL be used unless it is found in the text read from the label. The model's reading SHALL fill what the rules did not find, and its brand name SHALL be preferred when found. The expiry SHALL be accepted when the two readers agree, or when only one of them found one and it passes the date rules; when they give different expiries, neither SHALL be used. Without the model, the rules alone SHALL read the label.
+
+#### Scenario: Misaligned values understood
+- **WHEN** the rules cannot pair a machine-printed date and the model pairs it with "Exp. Date"
+- **THEN** that expiry is used, as the value is in the text and is a valid date
+
+#### Scenario: Value not in the text
+- **WHEN** the model returns a batch number or date that the text read from the label does not contain
+- **THEN** it is dropped
+
+#### Scenario: Readers disagree on the expiry
+- **WHEN** the rules read one expiry and the model another
+- **THEN** no expiry is accepted, and the expiry is said as not found
+
+#### Scenario: No model
+- **WHEN** the conversation agent is unavailable
+- **THEN** the rules alone read the label, as before
+
 ### Requirement: Molmo points at the pills
 The system SHALL support `molmo` (Molmo on OpenRouter) as a pocket detector that points at each tablet or capsule and gives no strip outline, behind the pocket-detector adapter. Nothing Molmo writes SHALL be shown or spoken: only the number of points parsed from its reply is used, and a reply that cannot be parsed gives no result. It SHALL NOT be built until a provider serves the model and its reply format has been seen in the trial in `design.md`.
 

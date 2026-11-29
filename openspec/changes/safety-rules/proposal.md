@@ -4,6 +4,7 @@
 A wrong expiry or dosage answer can harm a user who cannot check the label.
 
 ## What Changes
+- Dates are paired with their labels however they are printed; two unlabelled dates give the later as the expiry; contradicting dates are not used (D20).
 - Every labelled date is read with its label; the expiry comes only from an EXP word beside its date, in any layout.
 - Words of understanding ("understood", "artham ayyindi", "samajh gaya") confirm the risk question.
 - Deterministic rule engine for label-only expiry and dosage answers.

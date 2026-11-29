@@ -27,7 +27,7 @@ The system SHALL NOT recommend or infer a dose.
 - **THEN** the system states only printed dosage text, if accepted, without advice of its own
 
 ### Requirement: Expiry dates need the EXP marker
-The system SHALL read every labelled date on the strip with its label, and SHALL treat a date as an expiry date only when its label is an EXP word ("EXP", "Exp. Dt.", "Expiry", "Expiry Date", "Expires") printed beside it: right after it, beside it in a column, or just above it. A date labelled as the manufacturing, packing or any other date SHALL NOT be used as the expiry, and the system SHALL NOT guess dates.
+The system SHALL read every labelled date on the strip with its label, and SHALL treat a date as an expiry date only when its label is an EXP word ("EXP", "Exp. Dt.", "Expiry", "Expiry Date", "Expires") printed beside it: right after it, beside it in a column, or just above it. A date labelled as the manufacturing, packing or any other date SHALL NOT be used as the expiry. When printed values sit out of line with their labels, the labels and values of a block SHALL be paired in order and by type (a date for a date label, an amount for a price, a code for a batch number). When two dates are printed with no label to tell them apart, the later SHALL be the expiry and the earlier the manufacturing date, because a medicine always expires after it is made (D20). A single date with no label SHALL NOT be used as the expiry. An expiry that is not later than the manufacturing date read with it SHALL NOT be accepted, as one of them is misread. The system SHALL NOT guess dates.
 
 #### Scenario: Unmarked date
 - **WHEN** a date on the label is not beside "EXP"
@@ -48,6 +48,22 @@ The system SHALL read every labelled date on the strip with its label, and SHALL
 #### Scenario: Expiry mentioned in a sentence
 - **WHEN** the label says "Do not use after the expiry date" and elsewhere prints only "MFG 08/2024"
 - **THEN** no expiry date is taken
+
+#### Scenario: Values out of line with their labels
+- **WHEN** "Batch No.", "Mfg. Date", "Exp. Date" and "M.R.P." are printed one under the other and the machine-printed "DEMT-250858B", "04/2025", "03/2027" and "120.00" sit half a line higher
+- **THEN** the expiry is March 2027, the manufacturing date April 2025 and the price 120.00; the price is never taken as the expiry
+
+#### Scenario: Two dates without labels
+- **WHEN** "04/2025" and "03/2027" are printed side by side, or one above the other, with no label
+- **THEN** the expiry is March 2027 and the manufacturing date April 2025
+
+#### Scenario: One date without a label
+- **WHEN** only "03/2027" is printed, with no label
+- **THEN** it is kept as a printed date but not used as the expiry
+
+#### Scenario: Dates that contradict
+- **WHEN** the expiry read is not later than the manufacturing date read with it
+- **THEN** neither is accepted, and the expiry is said as not found
 
 ### Requirement: Expired warning
 For an expired medicine the response SHALL always begin with "Warning: this has expired. Please do not take it." Only the emergency instruction or the feeling-unwell instruction may come before it.

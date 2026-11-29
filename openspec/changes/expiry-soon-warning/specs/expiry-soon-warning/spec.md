@@ -68,7 +68,7 @@ Every answer about a medicine that expires within one month SHALL state this bef
 - **THEN** no expiry-soon notice is given and the answer does not suggest that the medicine is in date
 
 ### Requirement: Expiry answer
-When the user asks about the expiry, the system SHALL say the printed expiry date ("The expiry is on ..."), then: if the medicine has expired, the expired warning rules apply and the system SHALL add "Please get a new one."; if it expires today, that it expires today and can still be taken today; if it expires within one month, the number of days left and that it can still be taken; if more than one month is left, how long it is still good for, in months up to a year and in years after that. When no expiry date is found, it SHALL say "The expiry date is not found." The system SHALL NOT name the medicine or add other details to this answer.
+When the user asks about the expiry, the system SHALL say the printed expiry date ("The expiry is on ..."), then: if the medicine has expired, the expired warning rules apply and the system SHALL add "Please get a new one."; if it expires today, that it expires today and can still be taken today; if it expires within one month, the number of days left and that it can still be taken; if more than one month is left, how long it is still good for, in months up to a year and in years after that. When no expiry date is found, it SHALL say "The expiry date is not found.", and when a single date with no label was read, it SHALL say that date and that no label says it is the expiry. The system SHALL NOT name the medicine or add other details to this answer.
 
 #### Scenario: Expired
 - **WHEN** the user asks "When does it expire?" and the expiry has passed
@@ -93,3 +93,7 @@ When the user asks about the expiry, the system SHALL say the printed expiry dat
 #### Scenario: Expiry not read
 - **WHEN** no expiry date is accepted
 - **THEN** the system says "The expiry date is not found."
+
+#### Scenario: Lone date
+- **WHEN** only "03/2027" is printed, with no label, and the user asks when it expires
+- **THEN** the system says the expiry date is not found, that March 2027 is printed, and that no label says it is the expiry

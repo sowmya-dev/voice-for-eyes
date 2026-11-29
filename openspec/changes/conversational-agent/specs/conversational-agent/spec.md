@@ -48,7 +48,7 @@ The model SHALL act only through these actions: read the medicine (what it is, e
 - **THEN** the utterance is handled by the keyword rules
 
 ### Requirement: Natural replies around fixed facts
-When the agent is available, the system SHALL have the model word what it says, naturally and in the session language, from the draft the rules produce. The model SHALL keep every number of the draft and add none, and SHALL keep every date exactly as the draft writes it. Medicine facts SHALL come only from the label actions. Safety sentences (the expired warning and expiry notices, the emergency and unwell instructions, dosage text and refusals, "please consult a doctor or pharmacist", the risk question and the final "ask someone to check" message) SHALL be spoken word for word and in their place, and dosage and safety answers SHALL NOT be reworded at all. Replies SHALL be casual and to the point, the way a friend talks: the answer itself, in everyday words, with no formal phrases and no opening or closing around it.
+When the agent is available, the system SHALL have the model word what it says, naturally and in the session language, from the draft the rules produce. The model SHALL be given the metadata mesh: every entry read from the remembered strip (each printed label with its value). It SHALL keep every number and date of the draft, and MAY add, as printed, any entry of the mesh that answers what the user asked; it SHALL add no number or date that is in neither the draft nor the mesh. Medicine facts SHALL come only from the label actions. Safety sentences (the expired warning and expiry notices, the emergency and unwell instructions, dosage text and refusals, "please consult a doctor or pharmacist", the risk question and the final "ask someone to check" message) SHALL be spoken word for word and in their place, and dosage and safety answers SHALL NOT be reworded at all. Replies SHALL be casual and to the point, the way a friend talks: the answer itself, in everyday words, with no formal phrases and no opening or closing around it.
 
 #### Scenario: Natural expiry answer
 - **WHEN** the medicine expires in 5 months and the user asks when it expires
@@ -57,6 +57,10 @@ When the agent is available, the system SHALL have the model word what it says, 
 #### Scenario: On point
 - **WHEN** the model is asked to word an answer
 - **THEN** it is told to give just the answer, casually, with no opening, closing or formal phrase
+
+#### Scenario: Answer from the mesh
+- **WHEN** the user asks "how much is it?" and the mesh holds "MRP 210.00" but the draft says it is not found
+- **THEN** the model may say the price is 210.00 as printed, and nothing that is not in the mesh
 
 #### Scenario: Warning word for word
 - **WHEN** the medicine has expired
@@ -135,7 +139,7 @@ Emergency and unwell words SHALL be recognised by the keyword rules before the m
 - **THEN** the help instruction is given
 
 ### Requirement: What goes to Sarvam
-The system SHALL send Sarvam only the text of the utterance, the session language, what the app is waiting for, whether a label has been read, the last 12 turns of the conversation and the app's draft replies. It SHALL NOT send pictures, and when asking the model to understand an utterance it SHALL NOT add the label's fields beyond what was already said aloud in the conversation, so the model has no facts of its own to answer a medicine question with.
+The system SHALL send Sarvam only the text of the utterance, the session language, what the app is waiting for, whether a label has been read and the labels of its entries, the last 12 turns of the conversation, and, when a reply is worded, the app's draft and the mesh of entries read. It SHALL NOT send pictures, and when asking the model to understand an utterance it SHALL send the labels of the entries read (such as "Batch No.", "Expiry Date") but not their values, beyond what was already said aloud in the conversation, so the model knows what can be asked but has no facts of its own to answer a medicine question with.
 
 #### Scenario: No picture
 - **WHEN** the model is asked to understand an utterance or word a reply
@@ -143,4 +147,4 @@ The system SHALL send Sarvam only the text of the utterance, the session languag
 
 #### Scenario: No label fields for understanding
 - **WHEN** a label has been read and the user asks something
-- **THEN** the request to understand it says only that a label has been read, not its name or dates
+- **THEN** the request to understand it carries the labels of the entries read, but not the name, the dates or any value

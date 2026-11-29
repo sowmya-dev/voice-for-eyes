@@ -59,6 +59,10 @@ When the conversation agent is unavailable (see `conversational-agent`), the sys
 - **WHEN** the user asks "What is this tablet?" in a supported language
 - **THEN** the utterance is routed to the identify intent
 
+#### Scenario: Asked for the name
+- **WHEN** the agent is unavailable and the user asks "What is the name of the tablet?", "tablet ka naam kya hai", "tablet peru enti" or "what is it called"
+- **THEN** the utterance is routed to the identify intent
+
 #### Scenario: No rule matches
 - **WHEN** no keyword rule matches the utterance
 - **THEN** it is routed to the unknown intent

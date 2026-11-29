@@ -16,6 +16,10 @@ When the conversation agent is available, the system SHALL send each utterance t
 - **WHEN** the user asked what the tablet is and then says "and how long is it good for?"
 - **THEN** the expiry is looked up, without the user naming the medicine again
 
+#### Scenario: Asked for the name
+- **WHEN** the user asks "What is the name of the tablet?" after asking about its expiry
+- **THEN** what the medicine is, is told from the remembered label
+
 #### Scenario: Asks back
 - **WHEN** the user says something that could mean more than one action
 - **THEN** the system asks a short question to find out which one, and runs no action

@@ -4,6 +4,7 @@
 A user who cannot see the label needs to know that a medicine is about to expire, without hearing a notice when expiry is far off.
 
 ## What Changes
+- With no expiry date found, the expiry answer says "The expiry date is not found."
 - Work out how long is left from the expiry date read on the label.
 - Tell the user when a medicine expires within 7 days, or within one month.
 - Give no notice when more than one month is left.

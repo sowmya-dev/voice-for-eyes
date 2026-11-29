@@ -53,7 +53,7 @@ The system SHALL provide an accessibility-first camera interface with a torch co
 - **THEN** the app says the torch is unavailable and the camera preview continues
 
 ### Requirement: Rule-based intent routing
-The system SHALL classify each utterance with language-specific keyword rules, without a language model, into one of: identify, safety, dose, general, scene, yes, language, unknown.
+When the conversation agent is unavailable (see `conversational-agent`), the system SHALL classify each utterance with language-specific keyword rules, without a language model, into one of: identify, safety, dose, general, scene, yes, acknowledge, language, unknown. A short acknowledgement ("understood", "okay", "artham ayyindi", "sare", "sari", "hn", "theek hai", "samajh gaya") SHALL get a short acknowledgement back, not a label read or a request to repeat. Emergency and unwell keywords SHALL be checked first, whether or not the agent is available.
 
 #### Scenario: Recognised intent
 - **WHEN** the user asks "What is this tablet?" in a supported language
@@ -62,6 +62,10 @@ The system SHALL classify each utterance with language-specific keyword rules, w
 #### Scenario: No rule matches
 - **WHEN** no keyword rule matches the utterance
 - **THEN** it is routed to the unknown intent
+
+#### Scenario: Acknowledged without the agent
+- **WHEN** the agent is unavailable and the user says "understood" or "sare" after an answer that offers nothing more
+- **THEN** the system says a short acknowledgement without reading the label, and never that it could not hear
 
 ### Requirement: Single interaction pipeline
 Every spoken interaction SHALL pass through one pipeline in this order: voice activity detection, language identification, speech-to-text, image processing, OCR, cross-check, intent router, rule engine, response composer, speech, session memory.

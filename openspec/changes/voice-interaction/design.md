@@ -28,6 +28,11 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Plain English:** Fixed word lists per language decide the intent, so the result is predictable.
 - **Pseudo-technical:** `intent = first rule in table[lang] matching normalise(text), else "unknown"; rule order breaks ties`
 
+### 5. Keyword rules are the fallback
+- **Status:** Agreed (user, 2026-11-30: "We cannot hard define responses and dialogues, that's the whole point we use sarvam model")
+- **Plain English:** Sarvam's conversational model now understands what the user says (see `conversational-agent`). The keyword rules stay for when it cannot be reached: no key, no network, an error or a slow reply. They also learn acknowledgements, so "understood" or "sare" offline gets "Okay." instead of "I couldn't hear that clearly". Emergency words are still checked first, before any model, so help is never delayed.
+- **Pseudo-technical:** `urgent(text) -> safety path at once; else agent.decide(...) ?? route(text); route(): ... acknowledgement(text) in (understand | agree | filler) -> 'acknowledge' (before 'yes')`
+
 ## High-level architecture flow
 ```text
 Open app -> [capture on] -> mic -> VAD -> LID -> STT -> image -> OCR -> cross-check

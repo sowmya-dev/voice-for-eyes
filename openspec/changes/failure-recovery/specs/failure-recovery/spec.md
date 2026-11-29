@@ -58,18 +58,22 @@ The system SHALL NOT immediately ask for another photo, and SHALL first spend fi
 - **THEN** the system keeps reading for 17 seconds before asking the user to move anything
 
 ### Requirement: Unreadable label response
-If the name or expiry is still unreadable after cleaning, the system SHALL keep what was read, show it on the screen card, state what is readable and then say exactly: "I can't read this. Move the medicine up/down/left/right so I can see the expiry date."
+If the name or expiry is still unreadable after cleaning, the system SHALL keep what was read, show it on the screen card and state what is readable. It SHALL then say what is missing: for an expiry date it did not find, exactly "The expiry date is not found." and never that it cannot read it; for the name, "I can't read the name." When one direction applies, it SHALL then say exactly: "Move the medicine up/down/left/right so I can see it." (see D17 in `openspec/traceability.md`)
 
-#### Scenario: Expiry unreadable
+#### Scenario: Expiry not found
 - **WHEN** the name is readable and the expiry is not
-- **THEN** the system shows the name on the card, states the name, then says the exact sentence
+- **THEN** the system shows the name on the card, states the name, says "The expiry date is not found." and then the move sentence
+
+#### Scenario: Name unreadable
+- **WHEN** the expiry is readable and the name is not
+- **THEN** the system says "I can't read the name." and does not say that the expiry date is not found
 
 #### Scenario: One exact direction
 - **WHEN** the system asks the user to move the medicine
 - **THEN** "up/down/left/right" is replaced by the single direction, as the user sees it while holding the medicine, that will bring the unreadable text into better view
 
 ### Requirement: Retry limit for an unreadable label
-The system SHALL make at most 3 requests for the same question, where every request counts as one, whether it is to fix the camera (hold still, wipe the lens, point the camera), to move, flip or turn the medicine, or to take a photo, cleaning the image again after each. If it is still unreadable after the third request, the system SHALL stop asking, say that it cannot confirm the unreadable information, suggest that someone check the label before the medicine is taken, and return to the landing screen. What was read stays in session memory.
+The system SHALL make at most 3 requests for the same question, where every request counts as one, whether it is to fix the camera (hold still, wipe the lens, point the camera), to move, flip or turn the medicine, or to take a photo, cleaning the image again after each. If it is still unreadable after the third request, the system SHALL stop asking, say what is missing ("The expiry date is not found" with the name, when only the expiry is missing) or else that it cannot confirm the label, suggest that someone check the label before the medicine is taken, and return to the landing screen. What was read stays in session memory.
 
 #### Scenario: Readable on a retry
 - **WHEN** the information becomes readable after any of the 3 moves
@@ -86,6 +90,10 @@ The system SHALL make at most 3 requests for the same question, where every requ
 #### Scenario: Third retry fails
 - **WHEN** the label is still unreadable after the third request, whether or not part of it was read
 - **THEN** the system stops asking, says it cannot confirm it, and suggests that someone check the label before the medicine is taken
+
+#### Scenario: Expiry still not found
+- **WHEN** after the third request the name has been read but no expiry date has been found
+- **THEN** the system says that the expiry date of that medicine is not found and suggests that someone check it before it is taken
 
 ### Requirement: Nothing from unclear text
 The system SHALL NOT guess, or provide dosage information, from unclear text.

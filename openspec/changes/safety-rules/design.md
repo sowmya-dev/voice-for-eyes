@@ -38,6 +38,11 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Plain English:** Someone who feels unwell hears what to do at once. The app used to read the label first, which took many seconds. Now it says the instruction, then reads the label and adds the expired warning or expiry-soon notice if one applies. It reads again even if it saw a label earlier, because the strip may have changed. The emergency path does the same.
 - **Pseudo-technical:** `urgent(instruction): deliver(instruction, lastLabel) ; if lastLabel not expired: label = read() ; if window(label) in {expired, week, month} and not already said: speak(warning|notice); if expired: risk check`
 
+### 7. "Understood" answers "Do you understand the risk?"
+- **Status:** Agreed (user, 2026-11-30: "when user says \"understood, artham ayyindi, sare, hn\" agrent should acknowledge and should be able to speak normally too like a human")
+- **Plain English:** The most natural answer to "Do you understand the risk?" is "understood", "artham ayyindi" or "samajh gaya", but only yes words counted, so the warning was repeated to someone who had just said they understood. Words of understanding or agreement now confirm. "Hmm" and "thank you" still do not, because they do not show the warning was understood.
+- **Pseudo-technical:** `confirmsRisk(text) = isConfirm(text) || acknowledgement(text) in {'understand', 'agree'}; filler ('hmm') and chat never confirm`
+
 ## High-level architecture flow
 ```text
 draft ResponsePlan + LabelReading + today -> RuleEngine -> SafetyVerdict -> speech

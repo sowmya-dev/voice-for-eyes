@@ -79,7 +79,7 @@ local attempt first -> if the task is allowed and the gate passes, call the clou
 - Free models are limited to about 20 requests a minute and 50 a day (1,000 a day after buying $10 of credits); one source said 200. A demo can run out. Recommendation: answer "I can't describe that right now" on `rate_limited`.
 - Whether free-model providers log or train on prompts and images is not checked. Room photos may show private details.
 - Speech recognised in the cloud may turn out to be a dose question. Recommendation: allow transcription only and answer locally.
-- If Molmo is adopted, D11 becomes "surroundings, general questions, and pointing at tablets for a count". Record that as D17 in traceability then, not before.
+- If Molmo is adopted, D11 becomes "surroundings, general questions, and pointing at tablets for a count". Record that as D19 in traceability then, not before.
 - On 2026-11-28 OpenRouter listed no provider serving Molmo, so this cannot be tried yet (label-image-processing, decision 20).
 
 ## Risks

@@ -4,6 +4,7 @@
 A wrong expiry or dosage answer can harm a user who cannot check the label.
 
 ## What Changes
+- Words of understanding ("understood", "artham ayyindi", "samajh gaya") confirm the risk question.
 - Deterministic rule engine for label-only expiry and dosage answers.
 - Expired warning, no dosage for expired medicine and risk confirmation.
 

@@ -4,6 +4,7 @@
 Noise, mishearing and blur are normal for these users and need predictable, honest recovery.
 
 ## What Changes
+- An expiry date that is not found is said as "The expiry date is not found.", not as something the app cannot read (D17).
 - Noisy and misheard speech recovery in fixed steps: ask to repeat or move somewhere quieter, share what the label shows, confirm the likely request.
 - Five-second cleaning before any request to move the medicine (17 seconds once part of the label is read), with exact wording and no guessing.
 - One exact movement direction, and at most 3 requests of any kind for a question, then the landing screen.

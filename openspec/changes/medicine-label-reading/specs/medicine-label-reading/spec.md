@@ -85,11 +85,15 @@ The system SHALL compose replies from language-specific templates and speak them
 - **THEN** that sentence plays at once, and anything after it is fetched while it plays
 
 ### Requirement: Admit what is unreadable
-The system SHALL openly say when information cannot be read.
+The system SHALL openly say when information cannot be read. An expiry date that it looked for and did not find SHALL be said as not found ("The expiry date is not found."), not as something it cannot read.
 
 #### Scenario: Partly readable
 - **WHEN** only some requested information is readable
 - **THEN** the system states that information and says the rest cannot be read
+
+#### Scenario: Expiry not found
+- **WHEN** the name is read and no expiry date is found
+- **THEN** the system says "The expiry date is not found." and never "I can't read the expiry date"
 
 ### Requirement: Two strips in view
 When two medicine strips are in view, the system SHALL name each medicine that has a readable name, without mixing their details, and ask the user to show the expiry of both.
@@ -103,7 +107,7 @@ When two medicine strips are in view, the system SHALL name each medicine that h
 - **THEN** the system names that one, says it cannot read the other, and gives the other no name or purpose
 
 ### Requirement: Conversational replies
-Replies SHALL sound like a person talking while every sentence still comes from a fixed template. Identification SHALL be said as a sentence ("This is Dolo 650, a fever tablet."). When a read takes longer than the first look and part of the label is already read, the system SHALL say once that it is still reading, naming what it has ("I can see Dolo 650. Hold it there, I'm still reading the rest."). After a medicine answer with no warning and no risk question, the system SHALL offer one thing it has not yet told in this session (what the medicine is, then the expiry, then the count, but the count only when a count is already remembered, so that an offer never leads to a request to show the strip; identification tells the name and the expiry) as a yes-or-no question, and a "yes" SHALL be answered from the remembered label. The exact sentences required by the safety and failure-recovery rules SHALL NOT change.
+Replies SHALL sound like a person talking. With the conversation agent they are worded by the model around the facts and the safety sentences the rules give (see `conversational-agent`); without it, every sentence comes from a fixed template. Identification SHALL be said as a sentence ("This is Dolo 650, a fever tablet."). When a read takes longer than the first look and part of the label is already read, the system SHALL say once that it is still reading, naming what it has ("I can see Dolo 650. Hold it there, I'm still reading the rest."). After a medicine answer with no warning and no risk question, the system SHALL offer one thing it has not yet told in this session (what the medicine is, then the expiry, then the count, but the count only when a count is already remembered, so that an offer never leads to a request to show the strip; identification tells the name and the expiry) as a yes-or-no question, and a "yes" SHALL be answered from the remembered label. The exact sentences required by the safety and failure-recovery rules SHALL NOT change.
 
 #### Scenario: Identified as a sentence
 - **WHEN** the user asks "What is this tablet?" about Dolo 650

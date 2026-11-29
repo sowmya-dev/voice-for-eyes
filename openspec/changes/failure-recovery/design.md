@@ -55,6 +55,11 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Plain English:** Three things still brought the request back. The app offered to count after almost every answer although it could not (medicine-label-reading, decision 8); a "yes" then asked the user to show the strip; and every repeated count question asked again. The request is now made at most once for a strip in a session. Asked again, the app takes another look without asking and says honestly what it sees. With more than one strip in view it asks, once, to see just one.
 - **Pseudo-technical:** `entry.countAsked = true after the first request for this strip; count(): result = countOnce(); if !counted and !entry.countAsked: ask once (show_strip | one_strip | show_print), look again; then answer (count | several | used_only | give_up) with no further request`
 
+### 10. Not found, not unreadable
+- **Status:** Agreed (user, 2026-11-30: "IF expirty label is NOT found in the strip, INSTEAD of saying \"I could not read\", just tell \"It is not found\"")
+- **Plain English:** "I can't read" sounds like the app is failing. When the expiry date is simply not there in what the camera sees, the app says so plainly: "The expiry date is not found." Then it says where to move the strip, now in a shorter sentence. When only the name is missing, the app still says it can't read the name, so it never claims the expiry is missing when it is not. After the third request, if the name is known and the expiry is not, the last message says the expiry of that medicine is not found. This departs from the prompt's exact sentence (D17).
+- **Pseudo-technical:** `missing = !expiry ? 'unreadable.expiry' ("The expiry date is not found.") : 'unreadable.name'; instruction = [blur.readable?, missing, dir ? blur.move ("Move the medicine {dir} so I can see it.") : closer | farther | turn_over]; giveUp(read) = name && !expiry ? 'retry.no_expiry' : 'retry.final'`
+
 ## High-level architecture flow
 ```text
 doubtful speech -> cross-check with camera text -> repeat or move somewhere quieter -> read label + confirm likely request -> repeat the question

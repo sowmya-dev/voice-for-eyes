@@ -52,10 +52,10 @@ The system SHALL NOT provide dosage information for an expired medicine.
 - **THEN** the system gives the warning and no dosage
 
 ### Requirement: Risk confirmation
-After every dosage answer or expired warning, the system SHALL ask "Do you understand the risk?" and, unless the user explicitly confirms, SHALL repeat the answer once.
+After every dosage answer or expired warning, the system SHALL ask "Do you understand the risk?" and, unless the user explicitly confirms, SHALL repeat the answer once. A word of understanding or agreement ("understood", "got it", "okay", "artham ayyindi", "samajh gaya", "sare", "sari", "hn", "theek hai") is an explicit confirmation; "hmm", thanks and other small talk are not.
 
 #### Scenario: Confirmed
-- **WHEN** the user says "Yes", "Haan", "Howdu", "Avunu" or "Aama"
+- **WHEN** the user says "Yes", "Haan", "Howdu", "Avunu", "Aama", "Understood", "Artham ayyindi", "Samajh gaya", "Okay" or "Sare"
 - **THEN** the answer is not repeated
 
 #### Scenario: Yes before the question is heard

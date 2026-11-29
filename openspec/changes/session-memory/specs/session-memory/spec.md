@@ -55,11 +55,15 @@ While the user is asking about one strip, the system SHALL combine what each rea
 - **THEN** it says that this is a different strip, after any expired warning, and later answers do not repeat it
 
 ### Requirement: Answer from the remembered label
-After a label is complete, the system SHALL answer medicine questions (expiry, dosage, purpose, count) from the remembered label without asking the user to hold the strip again, until the user says "start over". When the user asks to identify a medicine ("What is this tablet?") or names a different medicine, the system SHALL take one look: if it finds a different name or expiry, that strip replaces the remembered one; otherwise the answer comes from the remembered label, with no request to move the strip.
+After a label is complete, the system SHALL answer medicine questions (expiry, dosage, purpose, count) from the remembered label without asking the user to hold the strip again, until the user says "start over". For every medicine question (what it is, the expiry, the dosage, what it contains, a description), except a "yes" to an offer it has just made, the system SHALL take one look at the camera, with no request to move the strip: if it finds a different name or expiry, that strip replaces the remembered one; otherwise the answer comes from the remembered label, with no request to move the strip.
 
 #### Scenario: Follow-up question
-- **WHEN** the label has been read and the user asks "When does it expire?"
-- **THEN** the answer comes from the remembered label and the camera is not read
+- **WHEN** the label has been read and the user asks "When does it expire?" about the same strip
+- **THEN** the system takes one look, finds the same strip, and answers from the remembered label without asking to move the strip
+
+#### Scenario: Different strip, then the expiry
+- **WHEN** the user was told about Dolo 650, then shows Crocin and asks "When does it expire?"
+- **THEN** Crocin's expiry is given, as a different strip, and never Dolo 650's
 
 #### Scenario: New tablet
 - **WHEN** the user asks "What is this tablet?" while showing a different strip

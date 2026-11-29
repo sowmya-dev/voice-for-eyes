@@ -14,7 +14,7 @@ const TOPICS = {
   identify: ['identify', 'all'], expiry: ['identify', 'expiry'], dosage: ['dose', null], count: ['identify', 'count'],
   composition: ['identify', 'composition'], description: ['identify', 'describe'], read_all: ['identify', 'text'],
   nutrition: ['identify', 'nutrition'], warnings: ['safety', 'warnings'], which_to_take: ['safety', 'which_take'],
-  took_one: ['safety', 'took'], took_more: ['safety', 'took_more'], detail: ['identify', 'detail'],
+  took_one: ['safety', 'took'], took_more: ['safety', 'took_more'], detail: ['identify', 'detail'], shelf: ['identify', 'shelf'],
 };
 const COMMANDS = new Set(['start_over', 'back', 'later', 'continue', 'take_photo', 'open_settings', 'next']);
 const LANGS = new Set(['en', 'hi', 'te', 'kn']);
@@ -27,7 +27,8 @@ export function fromAction(action) {
       const topic = TOPICS[args.topic];
       if (!topic) return null;
       const detail = typeof args.detail === 'string' && args.detail.trim() ? { detail: args.detail.trim() } : {};
-      return { intent: { name: topic[0], aspect: topic[1] }, ...detail };
+      const medicine = typeof args.medicine === 'string' && args.medicine.trim() ? { medicine: args.medicine.trim() } : {};
+      return { intent: { name: topic[0], aspect: topic[1] }, ...detail, ...medicine, ...(args.topic === 'shelf' ? { shelf: true } : {}) };
     }
     case 'answer_question': return ['yes', 'no'].includes(args.answer) ? { answer: args.answer } : null;
     case 'get_help': return ['emergency', 'unwell'].includes(args.kind) ? { intent: { name: 'safety', aspect: args.kind } } : null;

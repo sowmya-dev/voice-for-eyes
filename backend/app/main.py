@@ -252,7 +252,7 @@ AGENTS = {"sarvam": None}  # CONVERSATION=sarvam, or rules to switch the model o
 # The only actions the model may take: name -> {argument: allowed values, or None for free text}.
 ACTIONS = {
     "read_medicine": {"topic": ["identify", "expiry", "dosage", "count", "composition", "description", "read_all",
-                                "nutrition", "warnings", "which_to_take", "took_one", "took_more", "detail"]},
+                                "nutrition", "warnings", "which_to_take", "took_one", "took_more", "detail", "shelf"]},
     "answer_question": {"answer": ["yes", "no"]},
     "get_help": {"kind": ["emergency", "unwell"]},
     "set_language": {"language": ["en", "hi", "te", "kn"]},
@@ -266,14 +266,16 @@ ACTION_HELP = {
                      "(which_to_take), that the user took one (took_one) or wants or took another (took_more), or any other printed "
                      "detail (detail). For detail, copy the printed label that answers the question exactly from the list of labels "
                      "printed on the strip when one does (for a price, \"MR.P\" if that is how it is printed); otherwise give what was "
-                     "asked in a few words, such as \"batch number\".",
+                     "asked in a few words, such as \"batch number\". For a question about a medicine shown earlier in the session, "
+                     "set medicine to its name as listed. For which medicine shown matches a date, or which medicines were shown, "
+                     "use topic shelf with the user's words as detail.",
     "answer_question": "The user's answer to the question the app is waiting on.",
     "get_help": "The user or someone near them is in danger or cannot breathe (emergency), or feels unwell (unwell).",
     "set_language": "The user asks you to speak another language.",
     "app_command": "The user asks the app to start over, go back, pause (later), continue, take a photo, open settings, or go to the next step.",
     "describe_surroundings": "The user asks what is around them or where something is.",
 }
-OPTIONAL = {"read_medicine": {"detail": None}}  # optional arguments: name -> {argument: allowed values or None}
+OPTIONAL = {"read_medicine": {"detail": None, "medicine": None}}  # optional arguments: name -> {argument: allowed values or None}
 OFFERS = {"all": "what this medicine is", "expiry": "the expiry date", "count": "how many tablets are left", "dose": "the dosage printed on the label"}
 
 DECIDE_PROMPT = (
@@ -354,6 +356,7 @@ class AgentRequest(BaseModel):
     mustSay: list[str] = Field(default_factory=list, max_length=6)
     mesh: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=40)  # entries read, when wording
     entryLabels: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=40)  # labels only, when deciding
+    shelf: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=20)  # names of the medicines shown
     history: list[AgentTurn] = Field(default_factory=list, max_length=12)
     lines: list[LabelLine] = Field(default_factory=list, max_length=120)  # the text read from a label, for mode label
 
@@ -417,6 +420,8 @@ def decide_messages(request: AgentRequest) -> list:
     else:
         waiting = "The app is not waiting for any answer."
     label = "A medicine label has been read in this session." if request.labelRead else "No medicine label has been read yet."
+    if request.shelf:
+        label += " Medicines shown in this session: " + "; ".join(request.shelf) + "."
     if request.entryLabels:
         label += (" Labels printed on it: " + "; ".join(request.entryLabels) + ". Their values come only from read_medicine; for a "
                   "question about one of them, call read_medicine with topic detail and that label, copied exactly.")

@@ -160,10 +160,10 @@ test('camera text resolves a doubtful transcript', async () => {
   assert.match(t.said[0].text, /Dolo 650, a fever tablet/);
 });
 
-test('a different medicine name than the label is unclear', async () => {
+test('a medicine named that was not shown: said to be unseen, not misheard', async () => {
   const t = setup();
   await t.hear('What is this tablet crocin 500');
-  assert.match(t.said[0].text, /say it again, or move somewhere quieter/);
+  assert.equal(t.said[0].text, 'I have not seen Crocin 500 in this session.');
 });
 
 test('count: one request, then an honest answer', async () => {

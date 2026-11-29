@@ -326,7 +326,8 @@ test('No picture and no label fields: to understand, only the entry labels are s
   await t.hear('What is this tablet?');
   await t.hear('is it okay');
   const second = decides(t)[1];
-  assert.deepEqual(Object.keys(second).sort(), ['entryLabels', 'history', 'labelRead', 'lang', 'mode', 'text', 'waitingFor']);
+  assert.deepEqual(Object.keys(second).sort(), ['entryLabels', 'history', 'labelRead', 'lang', 'mode', 'shelf', 'text', 'waitingFor']);
+  assert.deepEqual(second.shelf, ['Dolo 650'], 'the names of the medicines shown');
   assert.equal(second.labelRead, true);
   assert.deepEqual(second.entryLabels, ['Batch No.', 'Expiry Date']);
   assert.doesNotMatch(JSON.stringify({ ...second, history: [] }), /AT2408|2026/, 'no values');

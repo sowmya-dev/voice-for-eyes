@@ -4,6 +4,7 @@
 import { route, namedLanguage, isConfirm, parseCommand, likelyAspect, clean, agrees, confirmsRisk } from './intent.js';
 import { MUST_SAY, fromAction, keepsFacts, safeChat, datesIn, numbers } from './agent.js';
 import { findEntry, labelKind, loneDateOf } from './entries.js';
+import { named, byName, dateIn, asksByDate, asksForList, matchingDate } from './shelf.js';
 import { detectLanguage, nextLanguage, LANGUAGES } from './language.js';
 import { renderSegments, formatDate } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
@@ -195,6 +196,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     agentDownTurn: null, // a turn on which the agent did not answer: it keeps to the rules and fixed sentences
     switchedTurn: null, // the turn on which a different strip was found; its first answer says so
     modelReads: new Map(), // the model's reading of a label's text, by that text
+    shelf: new Map(), // every medicine shown in the session, by name: the label entry itself, so it stays current
   };
   const stale = (turn) => turn !== state.turn;
   const today = () => ports.today();
@@ -260,6 +262,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
         if (known) newStrip(); // a different name or expiry: another strip
       }
       if (reading.labelId) state.lastLabel = reading;
+      if (reading.name) state.shelf.set(normalise(reading.name), state.label);
       ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'ok', turnId: state.turn });
       return { ...result, reading };
     } catch (error) {
@@ -344,7 +347,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (stale(turn)) return;
     const emergency = draft.aspect === 'emergency';
     state.lastVerdict = verdict;
-    if (draft.medicine && label) {
+    if (draft.medicine && label && !draft.shelf) {
       if (['all', 'describe'].includes(draft.aspect)) state.told.add('all');
       if (['all', 'expiry', 'describe'].includes(draft.aspect) && label.expiry) state.told.add('expiry');
       if (draft.aspect === 'count' && count !== null) state.told.add('count');
@@ -374,7 +377,10 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   // ---------- medicine answers ----------
   async function finishMedicine(intent, label, turn, ctx) {
-    if (namesAnotherMedicine(ctx.text, label)) return unclearStep(ctx.text, turn, intent.aspect ?? 'dose');
+    if (namesAnotherMedicine(ctx.text, label)) {
+      const spoken = clean(ctx.text).match(/\b([a-z]{4,})\s?(\d{3,4})\b/);
+      return spoken ? sayUnseen(`${spoken[1][0].toUpperCase()}${spoken[1].slice(1)} ${spoken[2]}`) : unclearStep(ctx.text, turn, intent.aspect ?? 'dose');
+    }
     const key = `${intent.name}/${intent.aspect}/${clean(ctx.text)}`;
     const hit = memorable(intent) && label.labelId ? state.memory.find((m) => m.labelId === label.labelId && m.key === key) : null;
     const draft = hit?.plan ?? composeMedicine({ ...intent, detail: ctx.detail ?? ctx.text }, label, today());
@@ -747,6 +753,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       Object.assign(state, {
         risk: null, unclear: 0, offer: null, task: null, paused: null, history: [], label: null,
         lastLabel: null, memory: [], cloudHistory: { scene: [], general: [] }, followUp: null, told: new Set(), dialog: [],
+        shelf: new Map(),
       });
       return show({ screen: '1' }, { remember: false });
     }
@@ -781,6 +788,55 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (name === 'open_settings') show({ screen: '6' });
   }
 
+  // ---------- the shelf: medicines shown earlier ----------
+  const shelfEntries = () => [...state.shelf.values()];
+  const nameList = (entries) => entries.map((e) => e.reading.name).join(state.lang === 'en' ? ' and ' : ', ');
+  const whenOf = (date) => (date.month ? formatDate({ year: date.year ?? today().year, month: date.month, day: null }, state.lang).replace(date.year ? '' : String(today().year), '').trim() : String(date.year));
+  const MEDICINE_ASPECTS = ['all', 'expiry', 'composition', 'describe', 'detail', 'count', 'text'];
+
+  // Which shelf answer, if any, a question is: about an earlier medicine named, about a date, or the list.
+  function shelfQuestion(intent, decision, said) {
+    const entries = shelfEntries();
+    if (decision?.shelf || asksForList(said)) {
+      if (asksForList(said) || !dateIn(decision?.detail ?? said)) return (turn, ctx) => shelfList(entries, turn, ctx);
+    }
+    if ((decision?.shelf || asksByDate(said)) && dateIn(decision?.detail ?? said)) return (turn, ctx) => shelfByDate(entries, dateIn(decision?.detail ?? said), turn, ctx);
+    const medicineQuestion = intent.name === 'dose' || intent.name === 'unknown' || (intent.name === 'identify' && MEDICINE_ASPECTS.includes(intent.aspect));
+    if (!medicineQuestion) return null;
+    const entry = decision?.medicine ? byName(entries, decision.medicine) : named(entries, said);
+    if (entry && entry !== state.label) return (turn, ctx) => aboutEarlier(entry, intent.name === 'unknown' ? { name: 'identify', aspect: 'all' } : intent, turn, ctx);
+    if (!entry && decision?.medicine) return (turn) => sayUnseen(decision.medicine, turn);
+    return null;
+  }
+
+  async function aboutEarlier(entry, intent, turn, ctx) {
+    const label = entry.reading;
+    const about = seg('shelf.about', { name: label.name });
+    if (intent.aspect === 'count') {
+      const segments = [about, typeof entry.count === 'number' ? seg('count.visible', { n: entry.count }) : seg('shelf.no_count', { name: label.name })];
+      return deliver({ intent: 'identify', aspect: 'count', medicine: true, shelf: true, segments }, label, turn, ctx);
+    }
+    const draft = composeMedicine({ ...intent, detail: ctx.detail ?? ctx.text }, label, today());
+    return deliver({ ...draft, shelf: true, segments: [about, ...draft.segments] }, label, turn, ctx);
+  }
+
+  function shelfByDate(entries, date, turn, ctx) {
+    if (!entries.length) return deliver({ intent: 'identify', aspect: 'shelf', medicine: false, segments: [seg('shelf.empty')] }, null, turn, ctx);
+    const found = matchingDate(entries, date);
+    const when = whenOf(date);
+    const segments = found.length
+      ? [seg(date.kind === 'manufactured' ? 'shelf.made' : 'shelf.expires', { names: nameList(found), when })]
+      : [seg('shelf.none', { when })];
+    return deliver({ intent: 'identify', aspect: 'shelf', medicine: false, segments }, null, turn, ctx);
+  }
+
+  function shelfList(entries, turn, ctx) {
+    const segments = [entries.length ? seg('shelf.list', { names: nameList(entries) }) : seg('shelf.empty')];
+    return deliver({ intent: 'identify', aspect: 'shelf', medicine: false, segments }, null, turn, ctx);
+  }
+
+  const sayUnseen = (name) => speak([seg('shelf.unseen', { name })]);
+
   async function setLanguage(code, turn) {
     state.lang = code;
     state.pinned = true;
@@ -801,7 +857,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     const waitingFor = state.risk?.asked ? 'risk' : offer ? (offer === 'text' ? 'more_text' : 'offer') : state.task ? 'move_medicine' : null;
     const reply = await ports.agent.decide({
       lang: state.lang, text: said.slice(0, 500), waitingFor, ...(waitingFor === 'offer' ? { offer } : {}),
-      labelRead: Boolean(state.label), entryLabels: (state.label?.reading?.entries ?? []).slice(0, 40).map((e) => e.label.slice(0, 60)),
+      shelf: shelfEntries().map((e) => e.reading.name).slice(0, 20), labelRead: Boolean(state.label), entryLabels: (state.label?.reading?.entries ?? []).slice(0, 40).map((e) => e.label.slice(0, 60)),
       history: state.dialog.slice(-DIALOG_SIZE),
     });
     if (!reply) {
@@ -860,7 +916,10 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
     const intent = decision?.intent ?? (decision?.answer ? { name: decision.answer, aspect: null } : named);
     const yes = decision?.answer ? decision.answer === 'yes' : null; // null: judged from the words themselves
-    const notARequest = ['unknown', 'yes', 'no', 'acknowledge'].includes(intent.name);
+    // A medicine shown earlier, named or found by a date, is answered from the shelf without the camera; such a
+    // question is a request even when no keyword rule knows it.
+    const shelved = shelfQuestion(intent, decision, said);
+    const notARequest = !shelved && ['unknown', 'yes', 'no', 'acknowledge'].includes(intent.name);
     if (state.risk) {
       if (state.risk.asked && (yes ?? confirmsRisk(said))) {
         state.risk = null;
@@ -873,6 +932,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     }
 
     const ctx = { text: decision?.text ?? said, asked: said || null, prefix: [], ...(decision?.detail ? { detail: decision.detail } : {}) };
+
     if (state.offer) {
       const { aspect, friendly, start } = state.offer;
       state.offer = null;
@@ -891,6 +951,11 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
     // While the app waits for the medicine to move, "okay" or an unclear sound means "read again now".
     if (state.task && notARequest) return retry(state.task, turn);
+    if (shelved) {
+      state.unclear = 0;
+      state.task = null;
+      return shelved(turn, ctx);
+    }
     if (intent.name === 'unknown' && state.followUp && !state.task && !state.offer) return answer({ name: state.followUp, aspect: null }, turn, ctx);
     // An acknowledgement is answered like a person would, with no label read and no "I couldn't hear".
     if (intent.name === 'acknowledge' || decision?.answer) {

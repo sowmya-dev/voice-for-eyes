@@ -165,6 +165,24 @@ def test_label_mode_limits_and_bad_replies(monkeypatch):
     assert client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": [{"text": "a" * 201}]}).status_code == 422
 
 
+def test_medicines_shown_earlier(monkeypatch):
+    sarvam(monkeypatch, {"content": None, "tool_calls": [{"id": "c", "type": "function", "function": {
+        "name": "read_medicine", "arguments": "{\"topic\":\"expiry\",\"medicine\":\"Spasmonil\"}"}}]})
+    asked = []
+    original = main.ask_sarvam
+
+    async def spy(key, messages, tools=None, schema=None):
+        asked.append(messages)
+        return await original(key, messages, tools)
+
+    monkeypatch.setattr(main, "ask_sarvam", spy)
+    reply = decide("the first one I showed you, is it okay?", labelRead=True, shelf=["Spasmonil", "Okacet"])
+    assert reply == {"action": {"name": "read_medicine", "args": {"topic": "expiry", "medicine": "Spasmonil"}}}
+    assert "Medicines shown in this session: Spasmonil; Okacet." in asked[0][1]["content"]
+    assert main.valid_action("read_medicine", {"topic": "shelf", "detail": "expires in 2029"})["args"]["topic"] == "shelf"
+    assert client.post("/api/agent", json={"mode": "decide", "lang": "en", "text": "x", "shelf": ["a"] * 21}).status_code == 422
+
+
 def test_history_is_limited(monkeypatch):
     sarvam(monkeypatch, TALK_REPLY)
     many = [{"role": "user", "text": "hi"}] * 13

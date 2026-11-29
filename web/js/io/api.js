@@ -46,3 +46,10 @@ export async function postFallback(imageJpeg) {
   const result = await post('/api/vision/fallback', { imageJpeg }, 15000);
   return result.error ? null : result;
 }
+
+// Log entries for the Docker log. Failures are ignored: the entries stay in the on-device log.
+export async function sendLogs(entries, beacon = false) {
+  const body = JSON.stringify({ entries });
+  if (beacon && navigator.sendBeacon?.('/api/log', new Blob([body], { type: 'application/json' }))) return;
+  await fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+}

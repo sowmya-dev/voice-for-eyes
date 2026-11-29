@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app import main
+from app import cloud, config, guard, main, ocr, speech, strips
 
 client = TestClient(main.app)
 KEYS = ["SARVAM_API_KEY", "OPENROUTER_API_KEY", "ROBOFLOW_PRIVATE_API_KEY", "ROBOFLOW_MODEL_ID", "ROBOFLOW_CLASS_MAP",
@@ -18,12 +18,12 @@ ORIGIN = {"origin": "http://testserver"}
 def no_keys(monkeypatch):
     for name in KEYS:
         monkeypatch.delenv(name, raising=False)
-    main.cloud_calls.clear()
-    main.ocr_calls.clear()
+    guard.cloud_calls.clear()
+    ocr.ocr_calls.clear()
 
 
 def test_starts_without_keys_and_says_what_is_missing():
-    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device", "agent": False}
+    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
     assert client.post("/api/ocr", json={"images": ["aGk="]}).json() == {"error": "off"}
     assert client.get("/api/cloud/status").json() == {"keyConfigured": False}
     assert client.post("/api/cloud", json={"task": "general", "lang": "en", "text": "who is Gandhi"}).json() == {"error": "key_not_set"}
@@ -35,7 +35,7 @@ def test_keys_never_appear_in_responses(monkeypatch):
         monkeypatch.setenv(name, f"secret-{name}")
     body = client.get("/api/status").text + client.get("/api/cloud/status").text
     assert "secret" not in body
-    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True}
+    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
 
 
 def test_fallback_needs_a_model_id_so_no_photo_leaves_by_default(monkeypatch):
@@ -45,7 +45,7 @@ def test_fallback_needs_a_model_id_so_no_photo_leaves_by_default(monkeypatch):
 
 
 def test_roboflow_predictions_become_boxes():
-    found = main.to_strip_result([
+    found = strips.to_strip_result([
         {"class": "medicine_strip", "x": 100, "y": 80, "width": 60, "height": 40, "confidence": 0.9},
         {"class": "full_cavity", "x": 90, "y": 80, "width": 10, "height": 10, "confidence": 0.8},
         {"class": "empty_cavity", "x": 110, "y": 80, "width": 10, "height": 10, "confidence": 0.8},
@@ -55,6 +55,14 @@ def test_roboflow_predictions_become_boxes():
     assert found["strip"] == {"x": 70, "y": 60, "w": 60, "h": 40}
     assert (len(found["full"]), len(found["empty"])) == (1, 1)
 
+
+
+def test_pockets_with_and_without_a_pill_are_counted_without_a_strip():
+    pocket = lambda name, x: {"class": name, "x": x, "y": 80, "width": 10, "height": 10, "confidence": 0.9}  # noqa: E731
+    found = strips.to_strip_result([pocket("pill_present", x) for x in range(6)] + [pocket("no", x) for x in range(4)])
+    assert found["strip"] is None and found["count"] == 6 and (len(found["full"]), len(found["empty"])) == (6, 4)
+    assert strips.to_strip_result([pocket("no", x) for x in range(4)])["count"] == 0, "only empty pockets: a real zero"
+    assert "count" not in strips.to_strip_result([pocket("empty_cavity", 1)]), "other models give no count of their own"
 
 def box(name, x=100):
     return {"class": name, "x": x, "y": 80, "width": 10, "height": 10, "confidence": 0.9}
@@ -77,7 +85,7 @@ def models(monkeypatch, replies: dict, ids: str, class_map: str = ""):
             raise reply
         return {"predictions": reply}
 
-    monkeypatch.setattr(main, "infer_strip", infer)
+    monkeypatch.setattr(strips, "infer_strip", infer)
     return asked
 
 
@@ -133,10 +141,10 @@ def test_cloud_tries_the_next_free_model(monkeypatch):
         asked.append((model, messages))
         return (429, None) if len(asked) == 1 else (200, " A table with a cup. ")
 
-    monkeypatch.setattr(main, "ask_openrouter", fake)
+    monkeypatch.setattr(cloud, "ask_openrouter", fake)
     reply = client.post("/api/cloud", json={"task": "scene", "lang": "hi", "text": "what is around me", "imageJpeg": "aGk=",
                                             "history": [{"question": "q", "answer": "a"}]}).json()
-    assert reply == {"text": "A table with a cup.", "model": main.DEFAULT_MODELS[1]}
+    assert reply == {"text": "A table with a cup.", "model": cloud.DEFAULT_MODELS[1]}
     content = asked[1][1][-1]["content"]
     assert content[1]["image_url"]["url"] == "data:image/jpeg;base64,aGk="
     assert "Hindi" in asked[1][1][0]["content"]
@@ -148,7 +156,7 @@ def test_cloud_reports_rate_limit(monkeypatch):
     async def limited(*_):
         return 429, None
 
-    monkeypatch.setattr(main, "ask_openrouter", limited)
+    monkeypatch.setattr(cloud, "ask_openrouter", limited)
     assert client.post("/api/cloud", json={"task": "general", "lang": "en", "text": "who is Gandhi"}).json() == {"error": "rate_limited"}
 
 
@@ -202,7 +210,7 @@ def test_speech_relay_passes_audio_and_transcripts_with_the_contract_settings(mo
         fake.options = options
         return Connection()
 
-    monkeypatch.setattr(main, "connect_sarvam", connect)
+    monkeypatch.setattr(speech, "connect_sarvam", connect)
     with client.websocket_connect("/ws/stt?language_code=auto", headers=ORIGIN) as socket:
         assert socket.receive_json()["event"] == "session.begin"
         socket.send_text(json.dumps({"event": "audio_input", "audio": "AAAA"}))
@@ -232,8 +240,8 @@ def relay_one(monkeypatch, language_code, text, identify):
         async def __aexit__(self, *_):
             return False
 
-    monkeypatch.setattr(main, "connect_sarvam", lambda key, **options: Connection())
-    monkeypatch.setattr(main, "identify_base_language", identify)
+    monkeypatch.setattr(speech, "connect_sarvam", lambda key, **options: Connection())
+    monkeypatch.setattr(speech, "identify_base_language", identify)
     with client.websocket_connect(f"/ws/stt?language_code={language_code}", headers=ORIGIN) as socket:
         socket.receive_json()
         socket.send_text(json.dumps({"event": "audio_input", "audio": "AAAA"}))
@@ -256,7 +264,7 @@ def test_identification_failure_or_delay_keeps_the_transcript(monkeypatch):
     async def slow(key, text):
         await asyncio.sleep(5)
 
-    monkeypatch.setattr(main, "LID_TIMEOUT_S", 0.1)
+    monkeypatch.setattr(speech, "LID_TIMEOUT_S", 0.1)
     for identify in (fails, slow):
         final = relay_one(monkeypatch, "auto", "Ee maatra enti?", identify)
         assert final["text"] == "Ee maatra enti?" and "base_language" not in final
@@ -275,7 +283,7 @@ def test_speech_reports_a_refused_stream(monkeypatch):
     def refuse(key, **options):
         raise ConnectionError("no")
 
-    monkeypatch.setattr(main, "connect_sarvam", refuse)
+    monkeypatch.setattr(speech, "connect_sarvam", refuse)
     with client.websocket_connect("/ws/stt?language_code=hi-IN", headers=ORIGIN) as socket:
         message = socket.receive_json()
     assert (message["code"], message["is_fatal"]) == ("unavailable", True)
@@ -286,7 +294,7 @@ VISION = json.loads((Path(__file__).parent / "fixtures" / "vision_label.json").r
 
 
 def test_vision_words_become_lines_with_their_letter_height():
-    page = main.vision_lines(VISION)
+    page = ocr.vision_lines(VISION)
     assert (page["width"], page["height"]) == (960, 640)
     texts = [line["text"] for line in page["lines"]]
     assert texts == ["DOLO 650", "Paracetamol Tablets IP 650 mg", "MFG 01/2025 EXP 12/2027", "1 x 15 Tablets", "Batch B2345"]
@@ -298,7 +306,7 @@ def test_vision_words_become_lines_with_their_letter_height():
 
 
 def test_vision_with_no_text_gives_no_lines():
-    assert main.vision_lines({})["lines"] == []
+    assert ocr.vision_lines({})["lines"] == []
 
 
 def ocr_with(monkeypatch, reply):
@@ -311,7 +319,7 @@ def ocr_with(monkeypatch, reply):
             raise reply
         return reply
 
-    monkeypatch.setattr(main, "ask_vision", ask)
+    monkeypatch.setattr(ocr, "ask_vision", ask)
     return sent
 
 
@@ -332,7 +340,7 @@ def test_vision_errors_and_timeouts_say_unavailable(monkeypatch):
 
 def test_vision_calls_are_limited_per_minute(monkeypatch):
     ocr_with(monkeypatch, [VISION])
-    replies = [client.post("/api/ocr", json={"images": ["aGk="]}).json() for _ in range(main.OCR_CALLS_PER_MINUTE + 1)]
+    replies = [client.post("/api/ocr", json={"images": ["aGk="]}).json() for _ in range(ocr.OCR_CALLS_PER_MINUTE + 1)]
     assert "pages" in replies[0] and replies[-1] == {"error": "rate_limited"}
 
 
@@ -371,7 +379,7 @@ def test_detector_off_sends_nothing_to_roboflow(monkeypatch):
 def test_unknown_engine_name_uses_the_default_and_is_logged(monkeypatch, caplog):
     ocr_with(monkeypatch, [VISION])
     monkeypatch.setenv("TEXT_READER", "tesseract")
-    main.warned.clear()
+    config.warned.clear()
     with caplog.at_level("WARNING"):
         assert client.get("/api/status").json()["textReader"] == "google"
         assert "pages" in client.post("/api/ocr", json={"images": ["aGk="]}).json()
@@ -382,11 +390,11 @@ def test_engines_shown_keys_hidden(monkeypatch):
     ocr_with(monkeypatch, [VISION])
     models(monkeypatch, {"a/1": []}, "a/1")
     reply = client.get("/api/status")
-    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google", "agent": False}
+    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
     assert "secret-vision-key" not in reply.text
 
 
 def test_every_engine_has_the_same_adapter_shape():
-    for registry in (main.TEXT_READERS, main.POCKET_DETECTORS):
+    for registry in (ocr.TEXT_READERS, strips.POCKET_DETECTORS):
         for engine in registry.values():
-            assert isinstance(engine, main.Engine) and callable(engine.problem) and callable(engine.run)
+            assert isinstance(engine, config.Engine) and callable(engine.problem) and callable(engine.run)

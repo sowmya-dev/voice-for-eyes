@@ -87,7 +87,12 @@
     "on": "On",
     "off": "Off",
     "reading": "Reading the label…",
-    "readingHint": "Hold the strip still in front of the camera, with the label facing it."
+    "readingHint": "Hold the strip still in front of the camera, with the label facing it.",
+    "services": "Services",
+    "serviceOk": "Working",
+    "serviceDown": "Down",
+    "serviceNotSet": "Not set",
+    "serviceUnchecked": "Not checked yet"
   },
   "hi": {
     "waiting": "आपकी बात का इंतज़ार है",
@@ -177,7 +182,12 @@
     "on": "चालू",
     "off": "बंद",
     "reading": "लेबल पढ़ रहा हूँ…",
-    "readingHint": "स्ट्रिप को कैमरे के सामने स्थिर रखें, लेबल कैमरे की ओर।"
+    "readingHint": "स्ट्रिप को कैमरे के सामने स्थिर रखें, लेबल कैमरे की ओर।",
+    "services": "सेवाएँ",
+    "serviceOk": "काम कर रही है",
+    "serviceDown": "बंद है",
+    "serviceNotSet": "सेट नहीं है",
+    "serviceUnchecked": "अभी जाँच नहीं हुई"
   },
   "te": {
     "waiting": "మీరు మాట్లాడటానికి వేచి ఉన్నాను",
@@ -267,7 +277,12 @@
     "on": "ఆన్",
     "off": "ఆఫ్",
     "reading": "లేబుల్ చదువుతున్నాను…",
-    "readingHint": "స్ట్రిప్‌ను కెమెరా ముందు కదలకుండా పట్టుకోండి, లేబుల్ కెమెరా వైపు."
+    "readingHint": "స్ట్రిప్‌ను కెమెరా ముందు కదలకుండా పట్టుకోండి, లేబుల్ కెమెరా వైపు.",
+    "services": "సేవలు",
+    "serviceOk": "పనిచేస్తోంది",
+    "serviceDown": "పనిచేయడం లేదు",
+    "serviceNotSet": "సెట్ చేయలేదు",
+    "serviceUnchecked": "ఇంకా తనిఖీ చేయలేదు"
   },
   "kn": {
     "waiting": "ನೀವು ಮಾತನಾಡುವುದನ್ನು ಕಾಯುತ್ತಿದ್ದೇನೆ",
@@ -357,6 +372,11 @@
     "on": "ಆನ್",
     "off": "ಆಫ್",
     "reading": "ಲೇಬಲ್ ಓದುತ್ತಿದ್ದೇನೆ…",
-    "readingHint": "ಸ್ಟ್ರಿಪ್ ಅನ್ನು ಕ್ಯಾಮೆರಾ ಮುಂದೆ ಅಲುಗಾಡದಂತೆ ಹಿಡಿಯಿರಿ, ಲೇಬಲ್ ಕ್ಯಾಮೆರಾ ಕಡೆಗೆ."
+    "readingHint": "ಸ್ಟ್ರಿಪ್ ಅನ್ನು ಕ್ಯಾಮೆರಾ ಮುಂದೆ ಅಲುಗಾಡದಂತೆ ಹಿಡಿಯಿರಿ, ಲೇಬಲ್ ಕ್ಯಾಮೆರಾ ಕಡೆಗೆ.",
+    "services": "ಸೇವೆಗಳು",
+    "serviceOk": "ಕೆಲಸ ಮಾಡುತ್ತಿದೆ",
+    "serviceDown": "ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ",
+    "serviceNotSet": "ಹೊಂದಿಸಲಾಗಿಲ್ಲ",
+    "serviceUnchecked": "ಇನ್ನೂ ಪರಿಶೀಲಿಸಿಲ್ಲ"
   }
 }

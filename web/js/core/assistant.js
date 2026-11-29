@@ -263,7 +263,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       }
       if (reading.labelId) state.lastLabel = reading;
       if (reading.name) state.shelf.set(normalise(reading.name), state.label);
-      ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'ok', turnId: state.turn });
+      ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'ok', turnId: state.turn,
+        detail: { name: reading.name, expiry: reading.expiry, text: (result.lines ?? []).flat().map((l) => l?.text).filter(Boolean).join(' | ') } });
       return { ...result, reading };
     } catch (error) {
       ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'error', code: error.name, turnId: state.turn });

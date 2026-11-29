@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import config, guard, main, strips
 
 client = TestClient(main.app)
 FIXTURES = Path(__file__).parent / "fixtures" / "sam3"
@@ -34,7 +34,7 @@ def only_strip(saved: dict, index: int) -> dict:
 def clean(monkeypatch):
     for name in KEYS:
         monkeypatch.delenv(name, raising=False)
-    main.cloud_calls.clear()
+    guard.cloud_calls.clear()
 
 
 # ---------- one strip in view ----------
@@ -44,7 +44,7 @@ def clean(monkeypatch):
     ("C3-tamiflu", 10),
 ])
 def test_pills_on_the_strip_are_counted_and_nothing_else(name, full):
-    result = main.sam3_result(reply(name))
+    result = strips.sam3_result(reply(name))
     assert result["strips"] == 1 and result["strip"] is not None
     assert (len(result["full"]), result["empty"]) == (full, [])
     strip = result["strip"]
@@ -57,30 +57,30 @@ def test_picture_on_the_box_is_not_counted():
     saved = reply("C1-ubenimex")
     pills = next(r for r in saved["prompt_results"] if r["echo"]["text"] == "pill")["predictions"]
     assert sum(p["confidence"] >= 0.9 for p in pills) == 2, "the two capsules printed on the box score highest of all"
-    assert len(main.sam3_result(saved)["full"]) == 2, "and are still left out, because they are not on the strip"
+    assert len(strips.sam3_result(saved)["full"]) == 2, "and are still left out, because they are not on the strip"
 
 
 def test_used_pockets_below_the_bar_are_dropped():
     saved = reply("C1-ubenimex")
     pills = next(r for r in saved["prompt_results"] if r["echo"]["text"] == "pill")["predictions"]
-    assert len(pills) == 19 and main.SAM3_BAR == 0.7
+    assert len(pills) == 19 and strips.SAM3_BAR == 0.7
     for pill in pills:  # with the bar taken away, all 15 pockets of the strip would count
         pill["confidence"] = max(pill["confidence"], 0.99)
-    assert len(main.sam3_result(saved)["full"]) == 15
+    assert len(strips.sam3_result(saved)["full"]) == 15
 
 
 # ---------- more than one strip, or none ----------
-@pytest.mark.parametrize("name, strips", [("C4-zumenon", 2), ("C5-strattera", 2), ("C6-three-strips", 3), ("C7-diazepam", 2), ("C8-anterone", 3)])
-def test_more_than_one_strip_gives_no_strip_and_no_pockets(name, strips):
-    assert main.sam3_result(reply(name)) == {"strip": None, "full": [], "empty": [], "strips": strips}
+@pytest.mark.parametrize("name, outlined", [("C4-zumenon", 2), ("C5-strattera", 2), ("C6-three-strips", 3), ("C7-diazepam", 2), ("C8-anterone", 3)])
+def test_more_than_one_strip_gives_no_strip_and_no_pockets(name, outlined):
+    assert strips.sam3_result(reply(name)) == {"strip": None, "full": [], "empty": [], "strips": outlined}
 
 
 def test_no_strip_or_an_empty_reply_gives_nothing():
     saved = reply("C3-tamiflu")
     strips_of(saved).clear()
     nothing = {"strip": None, "full": [], "empty": [], "strips": 0}
-    assert main.sam3_result(saved) == nothing, "pills with no strip outline are not counted"
-    assert main.sam3_result({}) == nothing and main.sam3_result({"prompt_results": []}) == nothing
+    assert strips.sam3_result(saved) == nothing, "pills with no strip outline are not counted"
+    assert strips.sam3_result({}) == nothing and strips.sam3_result({"prompt_results": []}) == nothing
 
 
 # ---------- each strip of the busy photos, as if shown alone (the counts in decision 20) ----------
@@ -97,21 +97,21 @@ def test_no_strip_or_an_empty_reply_gives_nothing():
     ("C6-three-strips", 2, 0),  # 10 flat red tablets: SAM 3 finds none (a miss, never a wrong number)
 ])
 def test_each_strip_alone(name, index, full):
-    result = main.sam3_result(only_strip(reply(name), index))
+    result = strips.sam3_result(only_strip(reply(name), index))
     assert result["strips"] == 1 and len(result["full"]) == full
 
 
 @pytest.mark.xfail(strict=True, reason="Known limit (design decision 18): SAM 3 scores the 5 torn-open pockets 0.82-0.88, as high as "
                                        "the 5 real tablets, and says 10. It needs a second opinion before it may be the default.")
 def test_known_limit_torn_open_pockets():
-    assert len(main.sam3_result(only_strip(reply("C7-diazepam"), 1))["full"]) == 5
+    assert len(strips.sam3_result(only_strip(reply("C7-diazepam"), 1))["full"]) == 5
 
 
 # ---------- geometry ----------
 def test_inside_follows_the_outline_not_its_box():
     triangle = [[0, 0], [100, 0], [0, 100]]
-    assert main.inside((10, 10), triangle) and not main.inside((90, 90), triangle), "(90, 90) is in the box but outside the triangle"
-    assert main.box_of([triangle, [[200, 50], [220, 50], [220, 80]]]) == {"x": 0, "y": 0, "w": 220, "h": 100}
+    assert strips.inside((10, 10), triangle) and not strips.inside((90, 90), triangle), "(90, 90) is in the box but outside the triangle"
+    assert strips.box_of([triangle, [[200, 50], [220, 50], [220, 80]]]) == {"x": 0, "y": 0, "w": 220, "h": 100}
 
 
 def test_a_pill_in_the_box_but_outside_the_outline_is_left_out():
@@ -119,16 +119,16 @@ def test_a_pill_in_the_box_but_outside_the_outline_is_left_out():
     pill = lambda x, y: {"masks": [[[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]]], "confidence": 0.9}
     saved = {"prompt_results": [{"echo": {"text": "pill"}, "predictions": [pill(20, 20), pill(85, 85)]},
                                 {"echo": {"text": "blister pack"}, "predictions": [strip]}]}
-    assert len(main.sam3_result(saved)["full"]) == 1
+    assert len(strips.sam3_result(saved)["full"]) == 1
 
 
 def test_words_are_matched_by_position_when_the_reply_does_not_echo_them():
     saved = reply("C3-tamiflu")
-    kept = [r for r in saved["prompt_results"] if r["echo"]["text"] in main.SAM3_WORDS]
+    kept = [r for r in saved["prompt_results"] if r["echo"]["text"] in strips.SAM3_WORDS]
     for index, result in enumerate(kept):
         result.pop("echo")
         result["prompt_index"] = index
-    assert len(main.sam3_result({"prompt_results": kept})["full"]) == 10
+    assert len(strips.sam3_result({"prompt_results": kept})["full"]) == 10
 
 
 # ---------- the adapter behind the switch ----------
@@ -142,7 +142,7 @@ def sam3_with(monkeypatch, saved):
             raise saved
         return saved
 
-    monkeypatch.setattr(main, "sam3_segment", segment)
+    monkeypatch.setattr(strips, "sam3_segment", segment)
     return asked
 
 
@@ -157,7 +157,7 @@ def test_chosen_sam3_answers_the_count_request(monkeypatch):
 def test_chosen_not_the_default(monkeypatch):
     asked = sam3_with(monkeypatch, reply("C2-tramadol"))
     monkeypatch.setenv("ROBOFLOW_MODEL_ID", "a/1")
-    monkeypatch.setattr(main, "infer_strip", lambda image, model_id: {"predictions": []})
+    monkeypatch.setattr(strips, "infer_strip", lambda image, model_id: {"predictions": []})
     client.post("/api/vision/fallback", json={"imageJpeg": "aGk="})
     assert asked == [], "with POCKET_DETECTOR not set, SAM 3 is never called"
 
@@ -171,5 +171,5 @@ def test_sam3_without_the_key_or_failing(monkeypatch):
 
 
 def test_every_detector_keeps_the_adapter_shape():
-    assert set(main.POCKET_DETECTORS) == {"roboflow", "sam3"}
-    assert all(isinstance(engine, main.Engine) for engine in main.POCKET_DETECTORS.values())
+    assert set(strips.POCKET_DETECTORS) == {"roboflow", "sam3"}
+    assert all(isinstance(engine, config.Engine) for engine in strips.POCKET_DETECTORS.values())

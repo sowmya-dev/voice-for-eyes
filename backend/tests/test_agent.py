@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import agent, main
 
 client = TestClient(main.app)
 
@@ -20,7 +20,7 @@ TALK_REPLY = {"content": "పర్వాలేదు! ఇంకేదైనా 
 def clean(monkeypatch):
     for name in ["SARVAM_API_KEY", "CONVERSATION"]:
         monkeypatch.delenv(name, raising=False)
-    main.agent_calls.clear()
+    agent.agent_calls.clear()
 
 
 def sarvam(monkeypatch, reply):
@@ -35,7 +35,7 @@ def sarvam(monkeypatch, reply):
             raise reply
         return reply
 
-    monkeypatch.setattr(main, "ask_sarvam", fake)
+    monkeypatch.setattr(agent, "ask_sarvam", fake)
     return asked
 
 
@@ -73,7 +73,7 @@ def test_every_action_is_offered_with_its_allowed_values(monkeypatch):
     assert set(tools) == {"read_medicine", "answer_question", "get_help", "set_language", "app_command", "describe_surroundings"}
     assert tools["answer_question"]["properties"]["answer"]["enum"] == ["yes", "no"]
     assert "dosage" in tools["read_medicine"]["properties"]["topic"]["enum"]
-    assert main.valid_action("describe_surroundings", {"question": "where is the door?"}) == {"name": "describe_surroundings", "args": {"question": "where is the door?"}}
+    assert agent.valid_action("describe_surroundings", {"question": "where is the door?"}) == {"name": "describe_surroundings", "args": {"question": "where is the door?"}}
 
 
 # ---------- what goes to Sarvam ----------
@@ -116,9 +116,9 @@ def test_printed_detail_action(monkeypatch):
     sarvam(monkeypatch, {"content": None, "tool_calls": [{"id": "c", "type": "function", "function": {
         "name": "read_medicine", "arguments": "{\"topic\":\"detail\",\"detail\":\"batch number\"}"}}]})
     assert decide("batch number enti?") == {"action": {"name": "read_medicine", "args": {"topic": "detail", "detail": "batch number"}}}
-    assert main.valid_action("read_medicine", {"topic": "expiry"}) == {"name": "read_medicine", "args": {"topic": "expiry"}}, "detail is optional"
-    assert main.valid_action("read_medicine", {"topic": "detail", "detail": 5}) is None
-    schema = next(t["function"]["parameters"] for t in main.tool_schemas() if t["function"]["name"] == "read_medicine")
+    assert agent.valid_action("read_medicine", {"topic": "expiry"}) == {"name": "read_medicine", "args": {"topic": "expiry"}}, "detail is optional"
+    assert agent.valid_action("read_medicine", {"topic": "detail", "detail": 5}) is None
+    schema = next(t["function"]["parameters"] for t in agent.tool_schemas() if t["function"]["name"] == "read_medicine")
     assert "detail" in schema["properties"] and schema["required"] == ["topic"]
 
 
@@ -145,19 +145,19 @@ def test_label_mode_reads_text_into_json(monkeypatch):
         return {"content": content}
 
     monkeypatch.setenv("SARVAM_API_KEY", "k")
-    monkeypatch.setattr(main, "ask_sarvam", fake)
+    monkeypatch.setattr(agent, "ask_sarvam", fake)
     lines = [{"text": "SpasmonilⓇ", "x": 230, "y": 300, "w": 330, "h": 60}, {"text": "B.No.GST41114", "x": 270, "y": 540, "w": 200, "h": 20}]
     reply = client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": lines}).json()
     assert reply == {"label": {"name": "Spasmonil", "generic": "Dicyclomine Hydrochloride and Paracetamol Tablets", "packPerStrip": 10,
                                "entries": [{"label": "B.No.", "value": "GST41114"}]}}
     messages, tools, schema = asked[0]
-    assert tools is None and schema == main.LABEL_SCHEMA
+    assert tools is None and schema == agent.LABEL_SCHEMA
     assert "SpasmonilⓇ | x=230 y=300 w=330 h=60" in messages[-1]["content"] and "never add, correct or guess" in messages[0]["content"]
 
 
 def test_label_mode_limits_and_bad_replies(monkeypatch):
-    assert main.label_reply("not json") is None and main.label_reply("[1, 2]") is None
-    assert main.label_reply('{"name": 5, "packPerStrip": 5000, "entries": []}') == {"name": None, "generic": None, "packPerStrip": None, "entries": []}
+    assert agent.label_reply("not json") is None and agent.label_reply("[1, 2]") is None
+    assert agent.label_reply('{"name": 5, "packPerStrip": 5000, "entries": []}') == {"name": None, "generic": None, "packPerStrip": None, "entries": []}
     sarvam(monkeypatch, {"content": "{}"})
     assert client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": []}).json() == {"error": "unavailable"}
     many = [{"text": "a"}] * 121
@@ -169,17 +169,17 @@ def test_medicines_shown_earlier(monkeypatch):
     sarvam(monkeypatch, {"content": None, "tool_calls": [{"id": "c", "type": "function", "function": {
         "name": "read_medicine", "arguments": "{\"topic\":\"expiry\",\"medicine\":\"Spasmonil\"}"}}]})
     asked = []
-    original = main.ask_sarvam
+    original = agent.ask_sarvam
 
     async def spy(key, messages, tools=None, schema=None):
         asked.append(messages)
         return await original(key, messages, tools)
 
-    monkeypatch.setattr(main, "ask_sarvam", spy)
+    monkeypatch.setattr(agent, "ask_sarvam", spy)
     reply = decide("the first one I showed you, is it okay?", labelRead=True, shelf=["Spasmonil", "Okacet"])
     assert reply == {"action": {"name": "read_medicine", "args": {"topic": "expiry", "medicine": "Spasmonil"}}}
     assert "Medicines shown in this session: Spasmonil; Okacet." in asked[0][1]["content"]
-    assert main.valid_action("read_medicine", {"topic": "shelf", "detail": "expires in 2029"})["args"]["topic"] == "shelf"
+    assert agent.valid_action("read_medicine", {"topic": "shelf", "detail": "expires in 2029"})["args"]["topic"] == "shelf"
     assert client.post("/api/agent", json={"mode": "decide", "lang": "en", "text": "x", "shelf": ["a"] * 21}).status_code == 422
 
 
@@ -222,7 +222,7 @@ def test_empty_reply_or_empty_draft(monkeypatch):
 
 def test_rate_limited(monkeypatch):
     sarvam(monkeypatch, TALK_REPLY)
-    for _ in range(main.AGENT_CALLS_PER_MINUTE):
+    for _ in range(agent.AGENT_CALLS_PER_MINUTE):
         assert "say" in decide()
     assert decide() == {"error": "rate_limited"}
 
@@ -245,8 +245,8 @@ def test_the_key_goes_only_in_the_header(monkeypatch):
             seen.update(url=url, headers=headers, body=json)
             return httpx.Response(200, json={"choices": [{"message": TOOL_REPLY}]}, request=httpx.Request("POST", url))
 
-    monkeypatch.setattr(main.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(agent.httpx, "AsyncClient", FakeClient)
     assert decide()["action"]["name"] == "read_medicine"
-    assert seen["url"] == main.SARVAM_CHAT_URL and seen["headers"] == {"api-subscription-key": "secret-key"}
-    assert seen["body"]["model"] == "sarvam-105b-conversations" and seen["timeout"] == main.AGENT_TIMEOUT_S
+    assert seen["url"] == agent.SARVAM_CHAT_URL and seen["headers"] == {"api-subscription-key": "secret-key"}
+    assert seen["body"]["model"] == "sarvam-105b-conversations" and seen["timeout"] == agent.AGENT_TIMEOUT_S
     assert "secret-key" not in json.dumps(seen["body"])

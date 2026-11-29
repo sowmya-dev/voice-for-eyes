@@ -6,7 +6,8 @@ import { isEcho } from './core/echo.js';
 import { LANGUAGES } from './core/language.js';
 import { render } from './core/templates.js';
 import { todayFrom } from './core/expiry.js';
-import { fetchSpeech, getStatus, postAgent, postCloud } from './io/api.js';
+import { fetchSpeech, getStatus, postAgent, postCloud, sendLogs } from './io/api.js';
+import { createLog } from './io/logs.js';
 import { createCamera } from './io/camera.js';
 import { createVision, toBase64 } from './io/vision.js';
 import { createStt } from './io/stt.js';
@@ -42,13 +43,11 @@ let view = blankView('en');
 const flags = { camera: null, mic: null, voice: null, ocr: 'loading', noVoice: false, needsTap: false, reading: false };
 const ui = { settings, panel: 'answer', muted: false, torchOn: false, partial: '', keyNotSet: false, notices: [], cameraState: 'off' };
 
-// Operation log kept on the device. It never holds audio, images, transcripts or label text.
-const logEntries = [];
-function log(entry) {
-  logEntries.push({ at: Date.now(), ...entry });
-  if (logEntries.length > LOG_SIZE) logEntries.shift();
-  console.debug('[voai]', entry.stage, entry.outcome, entry.durationMs ?? '', entry.code ?? '');
-}
+// Operation log: kept on the device and sent every 2 s to the app server, which writes it to the Docker log.
+// It may hold what was heard, label text and replies; never audio or images.
+const { log, flush: flushLog } = createLog({ send: sendLogs, size: LOG_SIZE });
+setInterval(flushLog, 2000);
+window.addEventListener('pagehide', () => flushLog(true));
 
 const renderer = createRenderer({ onAction });
 
@@ -64,6 +63,7 @@ function redraw() {
     flags.noVoice && 'noVoice',
     flags.reading && !['reading', '1', '1b', '5d'].includes(view.screen) && 'reading',
   ].filter(Boolean);
+  ui.health = status.health;
   renderer.draw(view, ui, strings[view.lang]);
 }
 
@@ -150,7 +150,9 @@ const ports = {
   countTablets: null, // set when the server has a strip model configured
   agent: null, // set when the server has the conversation agent (Sarvam's model) switched on
   say: async (text, lang, onStart) => {
+    const started = performance.now();
     const result = await tts.say(text, lang, onStart);
+    log({ stage: 'speak', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { text, lang, result } });
     if (result === 'end' && flags.noVoice) {
       flags.noVoice = false;
       redraw();
@@ -191,9 +193,9 @@ async function hear(utterance) {
   const started = performance.now();
   try {
     await assistant.hear(utterance);
-    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started) });
+    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { heard: utterance.text, lang: utterance.sttLang } });
   } catch (error) {
-    log({ stage: 'turn', outcome: 'error', code: error.name });
+    log({ stage: 'turn', outcome: 'error', code: error.name, detail: { heard: utterance.text } });
     console.error(error);
   }
 }
@@ -238,8 +240,10 @@ async function startCamera() {
     await camera.start();
     flags.camera = null;
     ui.cameraState = 'on';
+    log({ stage: 'camera', outcome: 'ok' });
     if (settings.torchAtStart) ui.torchOn = await camera.setTorch(true);
   } catch (error) {
+    log({ stage: 'camera', outcome: 'error', code: error.name });
     flags.camera = error.name === 'InsecureContext' ? 'insecure' : 'cameraDenied';
     ui.cameraState = 'off';
   }

@@ -41,6 +41,12 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(val
 const COUNT_REQUEST_TITLES = { show_strip: 'stripTitle', one_strip: 'oneStripTitle', show_print: 'printTitle' };
 export const countRequestTitle = (view, t) => t[COUNT_REQUEST_TITLES[view.cue]] ?? null;
 
+// Each service the app depends on, with its health check result in words (service-health-checks).
+const SERVICE_NAMES = { roboflow: 'Roboflow', google: 'Google Cloud Vision', sarvam: 'Sarvam' };
+const STATE_KEYS = { ok: 'serviceOk', down: 'serviceDown', not_set: 'serviceNotSet', unchecked: 'serviceUnchecked' };
+export const serviceRows = (health, t) => Object.entries(SERVICE_NAMES)
+  .map(([id, name]) => ({ name, state: t[STATE_KEYS[health?.[id]] ?? 'serviceUnchecked'] }));
+
 export function createRenderer({ onAction }) {
   const $ = (id) => document.getElementById(id);
   const button = (key, label, variant = 'secondary', extra = {}) => h('button', { type: 'button', class: `btn ${variant}`, 'data-key': key, onclick: () => onAction(key), ...extra }, label);
@@ -180,6 +186,9 @@ export function createRenderer({ onAction }) {
         toggle('cloudHelp', t.cloudHelp, t.cloudHint, ui.settings.cloudHelp, t, ui.keyNotSet ? h('div', { class: 'notice', role: 'status' }, t.keyNotSet) : null),
         toggle('alwaysListening', t.alwaysListening, t.alwaysHint, ui.settings.alwaysListening, t),
         toggle('torchAtStart', t.torchAtStart, t.torchHint, ui.settings.torchAtStart, t)),
+      h('section', { class: 'card settings-card', 'aria-labelledby': 'services-title' },
+        h('div', { class: 'setting-title', id: 'services-title' }, t.services),
+        serviceRows(ui.health, t).map(({ name, state }) => h('div', { class: 'setting' }, h('div', { class: 'setting-hint' }, name), h('div', {}, state)))),
     ];
   }
 

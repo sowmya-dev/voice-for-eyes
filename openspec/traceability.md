@@ -115,6 +115,7 @@ Decision on 2026-11-27: submit a web app and build Android later (D1-D6). D7-D16
 | D17 | Say exactly: "I can't read this. Move the medicine up/down/left/right so I can see the expiry date." | An expiry date that is not found is said as "The expiry date is not found.", then "Move the medicine left/right/up/down so I can see it." (user, 2026-11-29) |
 | D18 | Language-specific keyword rules, without an LLM, decide the intent | Sarvam's conversational model understands each utterance in context, talks naturally and calls the app's actions; medicine facts and safety sentences still come only from the label and the rules, word for word for safety and dosage; the keyword rules are the fallback; emergency words are checked first (user, 2026-11-29) |
 | D20 | Treat dates as expiry only when printed beside "EXP" | When two dates are printed with no label, the later is the expiry and the earlier the manufacturing date; a single unlabelled date is never the expiry (user, 2026-11-29) |
+| D21 | Local-first privacy, logging | Every server and browser flow is logged with its text (what was heard, label text, replies) to the backend container's output; images and audio only by size, never keys (user, 2026-11-29) |
 
 On-device voice detection and language identification are unchanged; speech-to-text follows D9. Whether the on-device models run in a browser is unverified until the spike described in the platform-and-privacy design.
 
@@ -129,7 +130,6 @@ The prompt does not say these. Accept or reject each in review.
 - An unsupported torch is announced as unavailable.
 - A medicine whose ingredient is not in the table gets no stated purpose.
 - A value without two-copy agreement is not spoken. A count that cannot be accepted is not stated.
-- Logs stay on the device and are not uploaded.
 
 ## Review items
 The prompt is silent, ambiguous or in conflict with itself. The specs do not settle these. R1 (platform) is settled: web first, see D1-D6.
@@ -158,6 +158,8 @@ Decision on 2026-11-28, not in the problem statement.
 | Flag a medicine that expires within 7 days or within one month; no notice beyond that | expiry-soon-warning: Time left before expiry, Expiry-soon notice |
 | One exact movement direction; at most 3 retries, then suggest someone checks the label | failure-recovery: Unreadable label response, Retry limit for an unreadable label |
 | Two strips: name both and ask to see both expiry dates | medicine-label-reading: Two strips in view |
+| Count tablets as the pockets the strip model marks `pill_present`, with `no` for empty pockets; no strip outline or printed total needed (user, 2026-11-29) | label-image-processing: Count needs a full pocket |
+| Check Roboflow, Google Cloud Vision and Sarvam once at container start without blocking it; settings in `.env`; the app skips a service that is down (user, 2026-11-29) | service-health-checks: Service health checks, Health check settings, App follows service health |
 | Never recommend a medicine; refer to a doctor or pharmacist | safety-rules: No medicine recommendation |
 | A stated purpose comes with "confirm before taking" (adds to the prompt's example reply) | medicine-label-reading: Purpose from bundled table |
 | Asked about taking more: no advice; count only if accepted (R2 still open) | safety-rules: Asked about taking more |

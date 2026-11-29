@@ -1,0 +1,114 @@
+"""/ws/stt: relays microphone audio to Sarvam realtime speech-to-text."""
+import asyncio
+import time
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from .config import env, flow, log
+from .guard import from_this_site
+
+router = APIRouter()
+
+STT_LANGUAGES = {"auto", "en-IN", "hi-IN", "te-IN", "kn-IN"}
+BASE_LANGUAGES = STT_LANGUAGES - {"auto"}  # languages the app has replies for
+LID_TIMEOUT_S = 2.0  # language identification and transliteration together, before giving up
+MAX_AUDIO_CHARS = 64_000  # one base64 audio frame
+
+
+def connect_sarvam(key: str, **options):
+    from sarvamai import AsyncSarvamAI
+
+    return AsyncSarvamAI(api_subscription_key=key).speech_to_text_realtime_streaming.connect(**options)
+
+
+async def fatal(socket: WebSocket, code: str, message: str) -> None:
+    await socket.send_json({"event": "error", "code": code, "is_fatal": True, "message": message})
+    await socket.close()
+
+
+async def from_browser(socket: WebSocket, upstream) -> None:
+    from sarvamai import RealtimeAudioInput, RealtimeEnd
+
+    while True:
+        message = await socket.receive_json()
+        if message.get("event") == "audio_input":
+            audio = message.get("audio")
+            if isinstance(audio, str) and 0 < len(audio) <= MAX_AUDIO_CHARS:
+                await upstream.send_realtime_audio_input(RealtimeAudioInput(audio=audio))
+        elif message.get("event") == "end":
+            await upstream.send_realtime_end(RealtimeEnd())
+            return
+
+
+async def identify_base_language(key: str, text: str) -> dict:
+    """Automatic recognition writes Telugu, Hindi and Kannada speech in English letters and labels it en-IN,
+    so the base language is identified from the words, and English letters are turned into that language's script."""
+    from sarvamai import AsyncSarvamAI
+
+    text_api = AsyncSarvamAI(api_subscription_key=key).text
+    found = await text_api.identify_language(input=text)
+    if found.language_code not in BASE_LANGUAGES:
+        return {}  # no reply text in the app for it: the session language stays
+    if found.language_code != "en-IN" and found.script_code == "Latn":
+        text = (await text_api.transliterate(input=text, source_language_code="en-IN",
+                                             target_language_code=found.language_code)).transliterated_text
+    return {"base_language": found.language_code, "text": text}
+
+
+async def to_browser(socket: WebSocket, upstream, identify=None) -> None:
+    async for message in upstream:
+        if isinstance(message, bytes):
+            continue
+        data = message if isinstance(message, dict) else message.dict()
+        if identify and data.get("event") == "transcript.final" and str(data.get("text", "")).strip():
+            try:
+                data = {**data, **await asyncio.wait_for(identify(data["text"]), LID_TIMEOUT_S)}
+            except Exception as error:  # too slow or failed: the transcript goes on as it came
+                log.warning("language identification failed: %s", type(error).__name__)
+        if data.get("event") == "transcript.final":
+            flow("stt", text=data.get("text"), base_language=data.get("base_language"), language_code=data.get("language_code"))
+        await socket.send_json(data)
+
+
+@router.websocket("/ws/stt")
+async def speech(socket: WebSocket, language_code: str = "auto"):
+    if not from_this_site(socket.headers) or language_code not in STT_LANGUAGES:
+        await socket.close(code=1008)
+        return
+    await socket.accept()
+    started = time.monotonic()
+    key = env("SARVAM_API_KEY")
+    if not key:
+        await fatal(socket, "key_not_set", "The speech key is not set.")
+        return
+    options = {"language_code": language_code, "model": "saaras:v4", "mode": "codemix", "stream_type": "balanced",
+               "endpointing": "vad", "encoding": "linear16", "sample_rate": "16000",
+               "threshold": env("STT_THRESHOLD", "0.5"), "silence_duration_ms": env("STT_SILENCE_MS", "800")}
+    try:
+        async with connect_sarvam(key, **options) as upstream:
+            log.info("speech stream open")
+            # Only automatic recognition needs the base language worked out from the words.
+            identify = (lambda text: identify_base_language(key, text)) if language_code == "auto" else None
+            tasks = [asyncio.create_task(from_browser(socket, upstream)), asyncio.create_task(to_browser(socket, upstream, identify))]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            # After a browser "end", give Sarvam a moment to send the last transcript.
+            if tasks[0] in done and tasks[0].exception() is None and pending:
+                done_late, pending = await asyncio.wait(pending, timeout=3)
+                done |= done_late
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            for task in done:
+                task.result()
+        await socket.close()
+    except WebSocketDisconnect:
+        pass
+    except Exception as error:
+        refused = "invalid_subscription_key" if getattr(error, "status_code", None) in (401, 403) else "unavailable"
+        log.warning("speech stream failed: %s", type(error).__name__)
+        try:
+            await fatal(socket, refused, "Voice input is unavailable.")
+        except (RuntimeError, WebSocketDisconnect):
+            pass  # the browser has already gone
+    finally:
+        flow("stt-stream", language_code=language_code, outcome="closed", ms=round((time.monotonic() - started) * 1000))

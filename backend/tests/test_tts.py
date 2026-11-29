@@ -5,7 +5,7 @@ import wave
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import main, tts
 
 client = TestClient(main.app)
 BODY = {"text": "మీకు ప్రమాదం అర్థమైందా?", "lang": "te", "pace": 1.25}
@@ -15,7 +15,7 @@ BODY = {"text": "మీకు ప్రమాదం అర్థమైందా?
 def clean(monkeypatch):
     for name in ["SARVAM_API_KEY", "OPENROUTER_API_KEY"]:
         monkeypatch.delenv(name, raising=False)
-    main.tts_calls.clear()
+    tts.tts_calls.clear()
 
 
 def wav(samples: int) -> str:
@@ -40,7 +40,7 @@ def test_speaks_the_reply_in_its_language_and_never_returns_the_key(monkeypatch)
         asked.append((key, text, language_code, pace))
         return [wav(10)]
 
-    monkeypatch.setattr(main, "ask_sarvam_tts", fake)
+    monkeypatch.setattr(tts, "ask_sarvam_tts", fake)
     reply = client.post("/api/tts", json=BODY)
     assert reply.json() == {"audio": wav(10)}
     assert asked == [("secret-key", BODY["text"], "te-IN", 1.25)]
@@ -53,7 +53,7 @@ def test_several_audio_parts_become_one_file(monkeypatch):
     async def fake(*_):
         return [wav(10), wav(5)]
 
-    monkeypatch.setattr(main, "ask_sarvam_tts", fake)
+    monkeypatch.setattr(tts, "ask_sarvam_tts", fake)
     audio = base64.b64decode(client.post("/api/tts", json=BODY).json()["audio"])
     with wave.open(io.BytesIO(audio)) as w:
         assert w.getnframes() == 15
@@ -74,7 +74,7 @@ def test_failures_and_rate_limits_are_reported_not_raised(monkeypatch):
         async def fail(*_, error=error):
             raise error
 
-        monkeypatch.setattr(main, "ask_sarvam_tts", fail)
+        monkeypatch.setattr(tts, "ask_sarvam_tts", fail)
         assert client.post("/api/tts", json=BODY).json() == {"error": expected}
 
 
@@ -101,5 +101,5 @@ def test_the_voice_settings_that_passed_the_strength_check(monkeypatch):
             self.text_to_speech = FakeSpeech()
 
     monkeypatch.setattr(sarvamai, "AsyncSarvamAI", FakeClient)
-    assert asyncio.run(main.ask_sarvam_tts("k", "Dolo 650", "te-IN", 1.0)) == ["AAAA"]
+    assert asyncio.run(tts.ask_sarvam_tts("k", "Dolo 650", "te-IN", 1.0)) == ["AAAA"]
     assert (asked["model"], asked["speaker"], asked["enable_preprocessing"]) == ("bulbul:v3", "shubh", True)

@@ -105,7 +105,7 @@ The system SHALL try each strip model listed in `ROBOFLOW_MODEL_ID` in order, re
 - **THEN** no count is accepted and the existing whole-strip retries apply
 
 ### Requirement: Count needs a full pocket
-The system SHALL accept a count of the full pockets it can see only when the whole strip and at least one full pocket are found, so that a model that cannot see tablets never reports zero. A model with no full-pocket class SHALL only report empty pockets, for the count worked out from the printed total. A detector that gives no strip outline SHALL NOT give a count on its own, because a strip cut off by the frame cannot be told from a whole one.
+The system SHALL accept a count of the full pockets it can see only when the whole strip and at least one full pocket are found, so that a model that cannot see tablets never reports zero. A model with no full-pocket class SHALL only report empty pockets, for the count worked out from the printed total. A detector that gives no strip outline SHALL NOT give a count on its own, because a strip cut off by the frame cannot be told from a whole one. The exception is a model whose classes mark each pocket it sees as holding a pill (`pill_present`) or empty (`no`): its count SHALL be the number of `pill_present` pockets, with no strip outline and no printed text needed, and a count of zero SHALL be accepted when only `no` pockets are found. These two class names SHALL be read without `ROBOFLOW_CLASS_MAP`.
 
 #### Scenario: Model without a full-pocket class
 - **WHEN** the strip and empty pockets are found but no full pocket
@@ -116,8 +116,16 @@ The system SHALL accept a count of the full pockets it can see only when the who
 - **THEN** the number of full pockets is the count
 
 #### Scenario: No outline, no count
-- **WHEN** a detector points at 7 tablets but gives no strip outline, and no other detector gives one
+- **WHEN** a detector without the `pill_present` and `no` classes points at 7 tablets but gives no strip outline, and no other detector gives one
 - **THEN** no count is accepted
+
+#### Scenario: Pockets with and without a pill
+- **WHEN** both colour frames find 6 `pill_present` and 4 `no` pockets
+- **THEN** 6 is the count, with no strip outline and no printed text
+
+#### Scenario: Only empty pockets
+- **WHEN** both colour frames find 4 `no` pockets and no `pill_present` pocket
+- **THEN** 0 is the count
 
 ### Requirement: Pills found by name
 The system SHALL support a pocket detector that finds tablets and capsules by name on any kind of strip, with no model trained on that strip: `sam3` (SAM 3 concept segmentation on Roboflow, which outlines every "pill" and every "blister pack"), behind the pocket-detector adapter and chosen with `POCKET_DETECTOR=sam3`. Its reply SHALL be turned into the result every pocket detector gives (the strip outline, the full pockets and the empty pockets), together with how many strips it outlined. Only pills that lie inside the strip outline SHALL be counted, so that loose pills and pictures of pills on a box are left out, and pills below a confidence of 0.7 SHALL be dropped. When more than one strip is outlined, or none, no strip and no pockets SHALL be returned. The detector SHALL NOT be the default until it has passed the trial in `design.md`.

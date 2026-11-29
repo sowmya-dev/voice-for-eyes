@@ -128,7 +128,8 @@ export async function countFrames(frames, used, post) {
   const size = { width: frames[0].width, height: frames[0].height };
   const found = [];
   for (const index of used.slice(0, 2)) found.push(await post(frames[index]));
-  const counts = found.map((f) => reliableCount(f, 1, size));
+  // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
+  const counts = found.map((f) => (Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size)));
   const empties = found.map((f) => f?.empty?.length ?? null);
   return {
     count: counts[0] !== null && counts[0] === counts[1] ? counts[0] : null,

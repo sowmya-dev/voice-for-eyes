@@ -113,11 +113,27 @@ Speech recognition SHALL be tested on at least 10 Indian languages, with two acc
 - **THEN** results are recorded for 10 or more languages, two accents each, and code-mixed samples
 
 ### Requirement: Logging
-The system SHALL log its operation while preserving local-first privacy.
+The system SHALL log every flow it runs to the backend container's output, so that `docker compose logs` shows what happened, in order. A log line SHALL say when, which flow and turn, how long it took, whether it worked and the error code, and SHALL include the flow's text: what the user said, the label text read, the reply, and the text sent to and received from each cloud service. Images and audio SHALL appear only as their size, and key values SHALL never appear. The browser SHALL keep its entries on the device and send them to the app server, which writes each one as a single line. Logging SHALL never delay or break a flow.
 
-#### Scenario: Interaction logged
-- **WHEN** an interaction completes
-- **THEN** a log entry exists on the device and is not uploaded
+#### Scenario: Server flow logged
+- **WHEN** a request to `/api/*` or a speech stream ends
+- **THEN** the backend log has one line with its path, status and duration, and a line for the flow with its text and result
+
+#### Scenario: Browser flow logged
+- **WHEN** a turn, a label reading, a speech start or stop, a spoken reply, the camera start or the OCR load finishes in the browser
+- **THEN** its entry is kept on the device and appears in the backend log within 5 seconds, marked as from the browser
+
+#### Scenario: No images, audio or keys
+- **WHEN** a flow handles an image, audio or a key
+- **THEN** the log shows only the size of the image or audio and no key value
+
+#### Scenario: Server unreachable
+- **WHEN** log entries cannot be sent
+- **THEN** they stay in the on-device log, are not sent again, and the flow goes on as before
+
+#### Scenario: Log request refused
+- **WHEN** a log request comes from another website, has more than 50 entries, has an entry longer than 4,000 characters, or comes after 120 batches in the last minute
+- **THEN** it is refused and nothing is written
 
 ### Requirement: Swappable vision engines
 Each vision job SHALL use an engine chosen in the server settings, through an adapter with fixed inputs and outputs, so that an engine is swapped by changing a setting and added by writing one adapter. `TEXT_READER` SHALL choose the label text reader: `google` (Google Cloud Vision on the server) or `device` (PaddleOCR in the browser); it SHALL default to `google` when the Vision key is set and `device` otherwise, and the device reader SHALL remain the fallback whenever the chosen reader gives no result. `POCKET_DETECTOR` SHALL choose the pocket detector: `roboflow` (the Roboflow YOLO models in `ROBOFLOW_MODEL_ID`), another detector registered behind the adapter (label-image-processing: Pills found by name), or `none`; it SHALL default to `roboflow`. An unknown value SHALL fall back to the default and be logged. The browser SHALL learn only which engines are in use.

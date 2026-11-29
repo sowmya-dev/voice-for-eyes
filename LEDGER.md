@@ -17,7 +17,7 @@ Do not commit or push unless the user asks (asked once, 2026-11-28). Never print
 - `web/js/core/` pure logic: `assistant.js` (the one pipeline), `safety.js`, `intent.js`, `label.js`, `expiry.js`, `guidance.js`, `templates.js` (en/hi/te/kn), `contract.js` (UI <-> assistant View)
 - `web/js/io/` `camera.js`, `stt.js`, `tts.js`, `cleanup.js` (OpenCV, in a worker), `ocr-entry.js` (PaddleOCR), `vision.js`, `api.js`
 - `web/js/ui/render.js`, `web/styles.css`, `web/strings.json`, `web/build.js` + `web/models.js` (-> `web/dist`)
-- `backend/app/main.py` FastAPI: `/api/status`, `/api/cloud`, `/api/vision/fallback`, `/ws/stt`
+- `backend/app/` FastAPI: `main.py` (`/api/status`, routes wired), `cloud.py` (`/api/cloud`), `strips.py` (`/api/vision/fallback`), `speech.py` (`/ws/stt`), `tts.py`, `agent.py`, `ocr.py`
 - `Dockerfile`, `backend/Dockerfile`, `nginx.conf`, `docker-compose.yml`, `.env.example`
 
 ## Verified on the final build (2026-11-28)

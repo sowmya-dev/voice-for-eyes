@@ -145,3 +145,15 @@ test('the number of strips a detector outlined is passed on', async () => {
   assert.equal((await countFrames(colourFrames, [0, 1], async () => pockets(4))).strips, 0, 'a detector that outlines no strips reports none');
   assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => ({ ...pockets(4), strips: 1 })), { count: 4, empty: null, strips: 1 });
 });
+
+// A pill_present / no model: the server sends its count, with no strip outline (decision 22).
+const marked = (pills, empties) => ({ strip: null, full: Array(pills).fill(box), empty: Array(empties).fill(box), count: pills });
+
+test('Pockets with and without a pill: the pill_present pockets are the count, with no strip outline', async () => {
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => marked(6, 4)), { count: 6, empty: 4, strips: 0 });
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => marked(f.i ? 6 : 5, 4))).count, null, 'the frames must still agree');
+});
+
+test('Only empty pockets: 0 is the count', async () => {
+  assert.equal((await countFrames(colourFrames, [0, 1], async () => marked(0, 4))).count, 0);
+});

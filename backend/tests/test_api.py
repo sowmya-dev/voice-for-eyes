@@ -10,7 +10,7 @@ from app import cloud, config, guard, main, ocr, speech, strips
 
 client = TestClient(main.app)
 KEYS = ["SARVAM_API_KEY", "OPENROUTER_API_KEY", "ROBOFLOW_PRIVATE_API_KEY", "ROBOFLOW_MODEL_ID", "ROBOFLOW_CLASS_MAP",
-        "GOOGLE_CLOUD_VISION_API_KEY", "TEXT_READER", "POCKET_DETECTOR", "CONVERSATION"]
+        "GOOGLE_CLOUD_VISION_API_KEY", "TEXT_READER", "POCKET_DETECTOR", "CONVERSATION", "ROBOFLOW_WORKSPACE_ID"]
 ORIGIN = {"origin": "http://testserver"}
 
 
@@ -33,6 +33,7 @@ def test_starts_without_keys_and_says_what_is_missing():
 def test_keys_never_appear_in_responses(monkeypatch):
     for name in KEYS[:6]:
         monkeypatch.setenv(name, f"secret-{name}")
+    monkeypatch.setenv("ROBOFLOW_MODEL_ID", "secret-workspace/secret-model")  # a model id names its workspace
     body = client.get("/api/status").text + client.get("/api/cloud/status").text
     assert "secret" not in body
     assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
@@ -398,3 +399,24 @@ def test_every_engine_has_the_same_adapter_shape():
     for registry in (ocr.TEXT_READERS, strips.POCKET_DETECTORS):
         for engine in registry.values():
             assert isinstance(engine, config.Engine) and callable(engine.problem) and callable(engine.run)
+
+
+def test_workspace_added_to_the_model_id(monkeypatch):
+    monkeypatch.setenv("ROBOFLOW_PRIVATE_API_KEY", "k")
+    monkeypatch.setenv("ROBOFLOW_MODEL_ID", "medicine-name-2, other/3")
+    monkeypatch.setenv("ROBOFLOW_WORKSPACE_ID", "my-workspace")
+    called = []
+    monkeypatch.setattr(strips, "infer_strip", lambda image, model_id: called.append(model_id) or {"predictions": []})
+    client.post("/api/vision/fallback", json={"imageJpeg": "aGk="})
+    assert called == ["my-workspace/medicine-name-2", "other/3"], "an id that names its workspace is used as written"
+
+
+def test_model_id_without_a_workspace(monkeypatch, caplog):
+    monkeypatch.setenv("ROBOFLOW_PRIVATE_API_KEY", "k")
+    monkeypatch.setenv("ROBOFLOW_MODEL_ID", "medicine-name-2")
+    monkeypatch.delenv("ROBOFLOW_WORKSPACE_ID", raising=False)
+    config.warned.clear()
+    monkeypatch.setattr(strips, "infer_strip", lambda *a: (_ for _ in ()).throw(AssertionError("no model may be called")))
+    assert client.get("/api/status").json()["visionFallback"] is False
+    assert client.post("/api/vision/fallback", json={"imageJpeg": "aGk="}).json() == {"error": "not_configured"}
+    assert sum("has no workspace" in r.getMessage() for r in caplog.records) == 1

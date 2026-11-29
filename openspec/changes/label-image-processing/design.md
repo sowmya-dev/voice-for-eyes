@@ -111,7 +111,7 @@ camera cues: "hold the phone still" (motion blur), "please wipe the camera lens"
 ### 16. Model chain with class renaming, and no count without a full pocket
 - **Status:** Agreed (user, 2026-11-28)
 - **Plain English:** Several strip models can be listed and are tried in order. Their class names can be renamed to ours. A count is only spoken when at least one full pocket is seen, so a model that cannot see tablets can never say "zero". A model with `pill_present` and `no` classes is the exception (decision 22).
-- **Pseudo-technical:** `for model in ROBOFLOW_MODEL_ID.split(','): r = to_strip_result(rename(predictions, ROBOFLOW_CLASS_MAP)); if r.strip and (r.full or r.empty): return r; reliableCount requires full.length >= 1`
+- **Pseudo-technical:** `model_ids = [m if '/' in m else f'{ROBOFLOW_WORKSPACE_ID}/{m}' for m in ROBOFLOW_MODEL_ID.split(',')], ids still without '/' dropped and warned once (user, 2026-11-29: "the model id and the workspace key are available in the env file, pls check and fix it"); for model in model_ids: r = to_strip_result(rename(predictions, ROBOFLOW_CLASS_MAP)); if r.strip and (r.full or r.empty): return r; reliableCount requires full.length >= 1`
 
 ### 17. The configured model sees used cells, not full ones
 - **Status:** Agreed (user, 2026-11-28: "OCR + blister should work together")

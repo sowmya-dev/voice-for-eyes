@@ -4,17 +4,33 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from . import health
-from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of
+from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of, warned
 from .guard import too_many_calls
 
 router = APIRouter()
+
+def model_ids() -> list[str]:
+    """ROBOFLOW_MODEL_ID, comma-separated, in order. Roboflow needs "workspace/model": an id without a "/"
+    gets ROBOFLOW_WORKSPACE_ID in front. One that still has no "/" is left out, with a warning logged once."""
+    workspace = env("ROBOFLOW_WORKSPACE_ID").strip("/")
+    ids = []
+    for model_id in (m.strip() for m in env("ROBOFLOW_MODEL_ID").split(",") if m.strip()):
+        if "/" not in model_id and workspace:
+            model_id = f"{workspace}/{model_id}"
+        if "/" in model_id:
+            ids.append(model_id)
+        elif ("ROBOFLOW_MODEL_ID", model_id) not in warned:
+            warned.add(("ROBOFLOW_MODEL_ID", model_id))
+            log.warning("ROBOFLOW_MODEL_ID %s has no workspace and ROBOFLOW_WORKSPACE_ID is not set; it is not used", model_id)
+    return ids
+
 
 def roboflow_problem() -> str | None:
     if not env("ROBOFLOW_PRIVATE_API_KEY"):
         return "key_not_set"
     if health.is_down("roboflow"):
         return "down"
-    return None if env("ROBOFLOW_MODEL_ID") else "not_configured"
+    return None if model_ids() else "not_configured"
 
 
 def pocket_detector() -> str:
@@ -69,7 +85,7 @@ async def detect_strip(image: str) -> dict:
     """Models in ROBOFLOW_MODEL_ID are tried in order; the first that finds full or empty pockets wins."""
     renames = class_renames()
     result: dict = {"error": "unavailable"}
-    for model_id in [m.strip() for m in env("ROBOFLOW_MODEL_ID").split(",") if m.strip()]:
+    for model_id in model_ids():
         try:
             reply = await run_in_threadpool(infer_strip, image, model_id)
         except Exception as error:  # one model failing must not stop the next

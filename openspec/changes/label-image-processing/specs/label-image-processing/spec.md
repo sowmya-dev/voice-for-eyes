@@ -90,7 +90,7 @@ The system SHALL send the two sharpest original colour frames to the strip model
 - **THEN** 3 empty pockets are reported, and no count of full pockets
 
 ### Requirement: Strip model chain
-The system SHALL try each strip model listed in `ROBOFLOW_MODEL_ID` in order, rename predicted classes through `ROBOFLOW_CLASS_MAP` before using them, and use the first model that finds at least one full or empty pocket. Predictions below 0.7 confidence SHALL be ignored.
+The system SHALL try each strip model listed in `ROBOFLOW_MODEL_ID` in order, rename predicted classes through `ROBOFLOW_CLASS_MAP` before using them, and use the first model that finds at least one full or empty pocket. Predictions below 0.7 confidence SHALL be ignored. A model id without a workspace (no `/`) SHALL get `ROBOFLOW_WORKSPACE_ID` in front of it; one that still has no workspace SHALL NOT be called, and a warning SHALL be logged once.
 
 #### Scenario: First model finds nothing
 - **WHEN** the first model finds no pockets and the second model finds some
@@ -99,6 +99,14 @@ The system SHALL try each strip model listed in `ROBOFLOW_MODEL_ID` in order, re
 #### Scenario: Class names mapped
 - **WHEN** a model's classes are named differently and `ROBOFLOW_CLASS_MAP` maps them to `medicine_strip`, `full_cavity` and `empty_cavity`
 - **THEN** its predictions are used as those classes
+
+#### Scenario: Workspace added to the model id
+- **WHEN** `ROBOFLOW_MODEL_ID` is `medicine-name-2` and `ROBOFLOW_WORKSPACE_ID` is `my-workspace`
+- **THEN** the model `my-workspace/medicine-name-2` is called
+
+#### Scenario: Model id without a workspace
+- **WHEN** `ROBOFLOW_MODEL_ID` has no `/` and `ROBOFLOW_WORKSPACE_ID` is not set
+- **THEN** no model is called, the strip-detection fallback is reported off, and a warning is logged once
 
 #### Scenario: No model finds a strip
 - **WHEN** no listed model finds a full or empty pocket

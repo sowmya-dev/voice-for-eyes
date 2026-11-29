@@ -11,7 +11,7 @@ from app import config, guard, main, strips
 
 client = TestClient(main.app)
 FIXTURES = Path(__file__).parent / "fixtures" / "sam3"
-KEYS = ["ROBOFLOW_PRIVATE_API_KEY", "ROBOFLOW_MODEL_ID", "ROBOFLOW_CLASS_MAP", "POCKET_DETECTOR"]
+KEYS = ["ROBOFLOW_PRIVATE_API_KEY", "ROBOFLOW_MODEL_ID", "ROBOFLOW_CLASS_MAP", "POCKET_DETECTOR", "ROBOFLOW_WORKSPACE_ID"]
 
 
 def reply(name: str) -> dict:

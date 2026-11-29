@@ -5,6 +5,8 @@ Last stage of the pipeline. See [`proposal.md`](proposal.md) for the motivation.
 
 **As built (2026-11-28):** Only identification, expiry and dosage answers are replayed. Count and safety-event answers are worked out again, because replaying an old count or symptom reply could be wrong; task 1.2 stays open until that is agreed.
 
+**As built (2026-11-30):** A different strip starts fresh (decision 7), in `newStrip()` in `web/js/core/assistant.js`, tested in `web/test/strip.test.js`; each rule was broken on purpose once to show a test fails. A count question now makes one more strip-model call to check the strip, so a strip model is asked once more per count question. A remembered-count answer now also offers what has not been told, like every other medicine answer. Not handled: a new strip read only in part (an expiry with no name) is still added to the old one, because nothing in it differs yet.
+
 **As built (2026-11-29):** The silent count runs once per strip (decision 6). A count question always looks again itself, whatever the silent count found.
 
 ## Design decisions

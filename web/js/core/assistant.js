@@ -177,6 +177,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     dialog: [], // the last turns, { role: 'user'|'assistant', text }, for the conversation agent
     heard: '', // what the user said last
     agentDownTurn: null, // a turn on which the agent did not answer: it keeps to the rules and fixed sentences
+    switchedTurn: null, // the turn on which a different strip was found; its first answer says so
   };
   const stale = (turn) => turn !== state.turn;
   const today = () => ports.today();
@@ -234,7 +235,10 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       const known = remembered();
       const reading = mergeReading(known?.reading, result.reading);
       if (known && reading !== result.reading) Object.assign(known, { reading, at: ports.now() });
-      else state.label = { reading, at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false };
+      else {
+        state.label = { reading, at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false };
+        if (known) newStrip(); // a different name or expiry: another strip
+      }
       if (reading.labelId) state.lastLabel = reading;
       ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'ok', turnId: state.turn });
       return { ...result, reading };
@@ -246,6 +250,17 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   // The remembered label: kept until "start over".
   const remembered = () => state.label;
+
+  // Another strip is in front of the camera. Nothing about the earlier one may mix into what follows: what was
+  // told or offered, the last verdict, and the conversation the agent is given (all but the question just asked).
+  function newStrip() {
+    state.told = new Set();
+    state.offer = null;
+    state.lastVerdict = null;
+    const last = state.dialog.at(-1);
+    state.dialog = last?.role === 'user' ? [last] : [];
+    state.switchedTurn = state.turn;
+  }
 
   async function readWithBudget(turn) {
     const started = ports.now();
@@ -287,7 +302,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   // Every answer goes through here: rules first, then screen and speech.
   async function deliver(draft, label, turn, { asked = null, prefix = [], count = null } = {}) {
-    const verdict = evaluate(draft, label, today());
+    const announce = draft.medicine && state.switchedTurn === turn; // only on the turn the switch was found
+    const verdict = evaluate(announce ? { ...draft, segments: [seg('strip.different'), ...draft.segments] } : draft, label, today());
     const segments = [...prefix, ...verdict.plan.segments];
     const text = await words(segments, draft.intent);
     if (stale(turn)) return;
@@ -509,9 +525,19 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (known?.counting) await known.counting;
     if (stale(turn)) return;
     if (known && typeof known.count === 'number' && complete(known.reading, today())) {
-      const n = known.count;
-      const segments = known.countSegments ?? [n === 1 ? seg('count.visible_one') : seg('count.visible', { n })];
-      return deliver({ intent: 'identify', aspect: 'count', medicine: true, segments }, known.reading, turn, { ...ctx, count: n });
+      // Two strips of one medicine share a name and expiry; only the count tells them apart. A taken tablet
+      // clears the remembered count, so a smaller number after "I took one" never lands here.
+      const fresh = countFrom(await countOnce(), known.reading);
+      if (stale(turn)) return;
+      if (fresh && fresh.n !== known.count) {
+        state.label = { ...known, at: ports.now(), count: fresh.n, countSegments: fresh.segments, counting: null, countTried: true, countAsked: false };
+        newStrip();
+      }
+      const entry = state.label;
+      const n = entry.count;
+      const segments = entry.countSegments ?? [n === 1 ? seg('count.visible_one') : seg('count.visible', { n })];
+      await deliver({ intent: 'identify', aspect: 'count', medicine: true, segments }, entry.reading, turn, { ...ctx, count: n });
+      return offerNext(entry.reading, turn);
     }
     look(ctx.asked);
     const { reading: label } = await capture();

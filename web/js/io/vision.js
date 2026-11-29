@@ -73,14 +73,14 @@ export function createVision(camera, { textReader = () => 'device' } = {}) {
     // Text readers, swappable: each gives { lines, reading } or null. Cloud Vision reads the colour frames in any
     // direction; the device reader (PaddleOCR on the cleaned copies) is always the fallback.
     const readers = {
-      google: () => readCloud(colour, cleaned.used, postOcr),
+      google: () => readCloud(colour, cleaned.used, postOcr, undefined, cleaned.copies.find((c) => c.kind === 'enhanced')),
       device: () => readOriented(cleaned.copies, async (copy, turn) => readCopy(await loadOcr(), copy, turn)),
     };
     const { lines, reading } = await readWith(readers, chosen);
     // Guidance uses the copy that found the most text.
     reading.lines = lines.reduce((a, b) => (b.length > a.length ? b : a));
     reading.frame = size;
-    return { reading, quality: cleaned.quality, frontCamera: camera.isFrontCamera() };
+    return { reading, copies: lines, quality: cleaned.quality, frontCamera: camera.isFrontCamera() }; // copies: for the second reader
   }
 
   // Counting uses the server-side strip model only when one is configured. The model was trained on
@@ -102,14 +102,20 @@ export async function readWith(readers, chosen) {
   return first ?? readers.device();
 }
 
-// The two sharpest colour frames are read by Cloud Vision; a field counts only when both agree, as with the
-// device reader. Line boxes are already in camera-frame pixels. Null means the device reader is used.
-export async function readCloud(frames, used, post, encode = (frame) => toJpeg({ ...frame, scale: 1 })) {
-  const picked = used.slice(0, 2).map((index) => frames[index]);
+// Cloud Vision reads two differently made pictures: the sharpest colour frame, and the cleaned copy (aligned,
+// averaged, enhanced). They misread in different places, so a field counts only when both agree. Without a cleaned
+// copy, the two sharpest frames. Line boxes are scaled back to camera-frame pixels. Null: the device reader is used.
+export async function readCloud(frames, used, post, encode = (picture) => toJpeg(picture, CLOUD_WIDTH), cleaned = null) {
+  const picked = cleaned && used.length ? [frames[used[0]], cleaned] : used.slice(0, 2).map((index) => frames[index]);
   if (picked.length < 2) return null;
   const pages = await post(await Promise.all(picked.map(encode)));
   if (!pages) return null;
-  const lines = pages.map((page) => page.lines.map(({ text, score, box, size }) => ({ text, score, box, size })));
+  const frameWidth = frames[0].width;
+  const lines = pages.map((page) => {
+    const k = page.width ? frameWidth / page.width : 1; // the picture sent may be larger or smaller than a frame
+    const scaled = (b) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k });
+    return page.lines.map(({ text, score, box, size }) => ({ text, score, box: scaled(box), size: size == null ? size : size * k }));
+  });
   return { lines, reading: agree(lines.map(extractFields)) };
 }
 
@@ -201,9 +207,16 @@ export function reliableCount(found, scale, size) {
   return whole ? found.full.length : null;
 }
 
-async function toJpeg(copy) {
-  const canvas = new OffscreenCanvas(copy.width, copy.height);
+// No wider than this goes to Cloud Vision: the enhanced copy of a 1920 px frame is 3840 px.
+const CLOUD_WIDTH = 2560;
+async function toJpeg(copy, maxWidth = Infinity) {
+  let canvas = new OffscreenCanvas(copy.width, copy.height);
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(copy.data), copy.width, copy.height), 0, 0);
+  if (copy.width > maxWidth) {
+    const small = new OffscreenCanvas(maxWidth, Math.round(copy.height * maxWidth / copy.width));
+    small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+    canvas = small;
+  }
   const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
   return toBase64(new Uint8Array(await blob.arrayBuffer()));
 }

@@ -73,6 +73,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
     agent: agent ? {
       decide: async (request) => { agentRequests.push({ mode: 'decide', ...request }); return agent.decide ? agent.decide(request) : null; },
       word: async (request) => { agentRequests.push({ mode: 'word', ...request }); return agent.word ? agent.word(request) : { say: request.draft }; },
+      ...(agent.label ? { label: async (request) => { agentRequests.push({ mode: 'label', ...request }); return agent.label(request); } } : {}),
     } : null,
   };
   const assistant = createAssistant(ports);

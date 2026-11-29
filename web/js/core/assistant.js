@@ -3,14 +3,14 @@
 // All hardware and network access comes in through `ports`, so whole conversations run in tests.
 import { route, namedLanguage, isConfirm, parseCommand, likelyAspect, clean, agrees, confirmsRisk } from './intent.js';
 import { MUST_SAY, fromAction, keepsFacts, safeChat, datesIn, numbers } from './agent.js';
-import { findEntry, labelKind } from './entries.js';
+import { findEntry, labelKind, loneDateOf } from './entries.js';
 import { detectLanguage, nextLanguage, LANGUAGES } from './language.js';
 import { renderSegments, formatDate } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
 import { classify, monthsLeft, lastValidDay } from './expiry.js';
 import { purposeFor } from './ingredients.js';
 import { cueFor, isHazy } from './guidance.js';
-import { normalise, emptyReading, mergeReading } from './label.js';
+import { normalise, emptyReading, mergeReading, withModelReading } from './label.js';
 import { blankView } from './contract.js';
 
 const CLEAN_MS = 5000; // spend this long cleaning frames before asking the user to move anything
@@ -69,7 +69,11 @@ function expirySegment(label, today) {
 
 // Asked about the expiry: the printed date, then one plain sentence about what it means.
 function expiryAnswer(label, today) {
-  if (!label.expiry) return [seg('unreadable.expiry')];
+  if (!label.expiry) {
+    // A single date printed with no label is said, but never as the expiry.
+    const lone = loneDateOf(label.entries ?? []);
+    return lone ? [seg('unreadable.expiry'), seg('expiry.lone', { ...lone })] : [seg('unreadable.expiry')];
+  }
   const date = seg('expiry.date', { ...label.expiry });
   const window = classify(label.expiry, today);
   if (window === 'expired') return [date, seg('expiry.new_one')]; // the safety rules put the warning first
@@ -190,6 +194,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     heard: '', // what the user said last
     agentDownTurn: null, // a turn on which the agent did not answer: it keeps to the rules and fixed sentences
     switchedTurn: null, // the turn on which a different strip was found; its first answer says so
+    modelReads: new Map(), // the model's reading of a label's text, by that text
   };
   const stale = (turn) => turn !== state.turn;
   const today = () => ports.today();
@@ -245,6 +250,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     const started = ports.now();
     try {
       const result = await ports.capture();
+      result.reading = await secondReader(result);
       // Every read adds to what is known about the strip, so a name from the front and an expiry from the back add up.
       const known = remembered();
       const reading = mergeReading(known?.reading, result.reading);
@@ -264,6 +270,21 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   // The remembered label: kept until "start over".
   const remembered = () => state.label;
+
+  // The second reader of a label: Sarvam's model reads the same text, and only what every copy read contains is used
+  // (label-image-processing, "Label read by two readers"). The same text is not sent twice.
+  async function secondReader(result) {
+    const lines = result.reading?.lines ?? [];
+    if (!ports.agent?.label || !agentOn() || !lines.length) return result.reading;
+    const key = lines.map((l) => l.text).join('|');
+    if (!state.modelReads.has(key)) {
+      const asked = lines.slice(0, 120).map((l) => ({ text: l.text.slice(0, 200), x: l.box.x, y: l.box.y, w: l.box.w, h: l.box.h }));
+      const reply = await ports.agent.label({ lines: asked });
+      state.modelReads.set(key, reply?.label ?? null);
+      if (state.modelReads.size > 10) state.modelReads.delete(state.modelReads.keys().next().value);
+    }
+    return withModelReading(result.reading, state.modelReads.get(key), result.copies ?? [lines]);
+  }
 
   // Another strip is in front of the camera. Nothing about the earlier one may mix into what follows: what was
   // told or offered, the last verdict, and the conversation the agent is given (all but the question just asked).
@@ -429,8 +450,11 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   function instruction(cue, label) {
     const readable = label.name ?? (label.expiry ? formatDate(label.expiry, state.lang) : null);
     const segments = readable ? [seg('blur.readable', { name: readable })] : [];
-    // What is missing comes first: an expiry date that is not there is "not found", not unreadable.
+    // What is missing comes first: an expiry date that is not there is "not found", not unreadable. A single
+    // unlabelled date is said, but never as the expiry.
     segments.push(seg(label.expiry ? 'unreadable.name' : 'unreadable.expiry'));
+    const lone = label.expiry ? null : loneDateOf(label.entries ?? []);
+    if (lone) segments.push(seg('expiry.lone', { ...lone }));
     if (DIRECTIONS.includes(cue.action)) {
       segments.push(seg('blur.move', { direction: cue.action }));
       if (cue.slowly) segments.push(seg('blur.slowly'));

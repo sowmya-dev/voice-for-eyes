@@ -62,6 +62,25 @@ test('Read by Cloud Vision: the two sharpest colour frames are sent and both mus
   assert.equal(result.lines.length, 2);
 });
 
+test('Read by Cloud Vision: the sharpest colour frame and the cleaned copy are sent; the copy\'s boxes come back to frame pixels', async () => {
+  const sent = [];
+  const cleaned = { kind: 'enhanced', scale: 2, width: frames[0].width * 2, height: frames[0].height * 2, data: new Uint8ClampedArray(4) };
+  const big = { ...copy(PAGE), width: PAGE.width * 2, lines: PAGE.lines.map((l) => ({ ...l, box: { x: l.box.x * 2, y: l.box.y * 2, w: l.box.w * 2, h: l.box.h * 2 }, size: l.size * 2 })) };
+  const result = await readCloud(frames, [2, 0, 1], async (images) => { sent.push(images); return [PAGE, big]; }, (picture) => (picture === cleaned ? 'cleaned' : `jpeg-${picture.i}`), cleaned);
+  assert.deepEqual(sent, [['jpeg-2', 'cleaned']]);
+  assert.deepEqual(result.lines[1][0].box, PAGE.lines[0].box, 'scaled back to camera pixels');
+  assert.equal(result.reading.name, 'DOLO 650');
+});
+
+test('Blurred label: the copies disagree on the price, so no price, but agree on the expiry, so it is used', async () => {
+  const line = (text, y) => ({ text, score: 0.95, box: { x: 400, y, w: 200, h: 30 }, size: 28 });
+  const label = (text, y) => ({ text, score: 0.95, box: { x: 100, y, w: 200, h: 30 }, size: 28 });
+  const page = (price, expiry) => ({ width: 960, height: 640, lines: [label('Expiry Date:', 100), line(expiry, 92), label('M.R.P. Rs.', 140), line(price, 132)] });
+  const { reading } = await readCloud(frames, [0, 1], async () => [page('20.10', 'MAR,29'), page('20.16', 'MAR 29')], encode);
+  assert.deepEqual(reading.expiry, { year: 2029, month: 3, day: null });
+  assert.ok(!reading.entries.some((e) => /M\.R\.P/.test(e.label)), 'the price read two ways is not kept');
+});
+
 test('frames that disagree on the expiry keep the name but not the expiry', async () => {
   const other = copy(PAGE);
   other.lines[2].text = 'MFG 01/2025 EXP 12/2028';

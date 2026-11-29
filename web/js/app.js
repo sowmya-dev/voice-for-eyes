@@ -138,7 +138,11 @@ async function readForAnswer() {
 }
 
 const agentFor = (status) => (status.agent
-  ? { decide: (request) => postAgent({ mode: 'decide', ...request }), word: (request) => postAgent({ mode: 'word', ...request }) }
+  ? {
+    decide: (request) => postAgent({ mode: 'decide', ...request }),
+    word: (request) => postAgent({ mode: 'word', ...request }),
+    label: (request) => postAgent({ mode: 'label', lang: 'en', ...request }),
+  }
   : null);
 
 const ports = {

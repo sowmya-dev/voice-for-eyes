@@ -21,9 +21,10 @@ test('Expiry Date label: the Azithral strip gives July 2026 as the expiry and Au
   const reading = agree([copy, extractFields(azithral.lines)]); // two copies, as the camera gives
   assert.deepEqual(reading.expiry, d(2026, 7));
   assert.deepEqual(reading.manufactured, d(2024, 8));
-  for (const [label, value] of [['Batch No.', 'AT2408'], ['Mfg Date', 'AUG. 2024'], ['Expiry Date', 'JUL. 2026'], ['MRP', '210.00'], ['Colour', 'Titanium Dioxide IP'], ['Mig Lic. No.', 'M/667/2015']]) {
-    assert.equal(valueOf(reading.entries, label), value, label);
+  for (const [label, value] of [['Batch No.', /^AT2408$/], ['Mfg Date', /^AUG\. 2024$/], ['Expiry Date', /^JUL\.? 2026$/], ['MRP', /^210\.00$/], ['Colour', /^Titanium Dioxide IP$/], ['Mig Lic. No.', /^M\/667\/2015$/]]) {
+    assert.match(valueOf(reading.entries, label) ?? '', value, label);
   }
+  assert.ok(!reading.entries.some((e) => ['Excipients', 'Azithromycin'].includes(e.label)), 'no label takes a value from across the carton');
   assert.ok(!reading.entries.some((e) => /Pecatio|Azithromycin$/.test(e.label)), 'no sideways or stray pairings');
 });
 

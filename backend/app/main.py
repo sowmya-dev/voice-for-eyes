@@ -306,6 +306,37 @@ WORD_PROMPT = (
 )
 
 
+LABEL_PROMPT = (
+    "You read the text of a medicine strip or carton, as an OCR engine found it: one line per entry, with its position "
+    "(x, y, width, height in pixels; y grows downwards). Return what is printed, as JSON, copying every value exactly as it "
+    "appears in the lines; never add, correct or guess anything.\n"
+    "- name: the brand name, usually in the largest letters, often with ® or ™, null if none is printed; never the generic line that names the ingredients and the "
+    "dosage form (\"Dicyclomine Hydrochloride and Paracetamol Tablets\" is generic; \"Spasmonil\" is the brand).\n"
+    "- generic: that generic line, joined if it runs over two lines.\n"
+    "- packPerStrip: tablets or capsules in one strip: in \"20 x 7 x 10 Tablets\" it is 10, in \"1 x 10\" it is 10, in "
+    "\"for 10 tablets\" it is 10; null if not printed.\n"
+    "- entries: every printed label with its value (batch number, manufacturing date, expiry date, price, licence, and any "
+    "other). On cartons the values are often stamped by a machine in a column of their own that does not line up with the "
+    "printed labels: pair them in the order they are printed and by type (a date for a date label, an amount for a price, a "
+    "code for a batch number); a date label never takes an amount such as 120.00. Use the label as printed. A date printed with no label goes in with the label \"Date\". Do "
+    "not pair a value you are unsure of.\n"
+    "Lines in other scripts may be misread; ignore what makes no sense."
+)
+LABEL_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["name", "generic", "packPerStrip", "entries"],
+                "properties": {"name": {"type": ["string", "null"]}, "generic": {"type": ["string", "null"]},
+                               "packPerStrip": {"type": ["integer", "null"]},
+                               "entries": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["label", "value"],
+                                                                      "properties": {"label": {"type": "string"}, "value": {"type": "string"}}}}}}
+
+
+class LabelLine(BaseModel):
+    text: str = Field(max_length=200)
+    x: float = 0
+    y: float = 0
+    w: float = 0
+    h: float = 0
+
+
 class AgentTurn(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(max_length=500)
@@ -313,7 +344,7 @@ class AgentTurn(BaseModel):
 
 class AgentRequest(BaseModel):
     """Only these fields reach Sarvam: no picture, and no label fields when understanding an utterance."""
-    mode: Literal["decide", "word"]
+    mode: Literal["decide", "word", "label"]
     lang: Literal["en", "hi", "te", "kn"]
     text: str = Field(default="", max_length=500)
     waitingFor: Literal["risk", "offer", "more_text", "move_medicine"] | None = None
@@ -324,6 +355,7 @@ class AgentRequest(BaseModel):
     mesh: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=40)  # entries read, when wording
     entryLabels: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=40)  # labels only, when deciding
     history: list[AgentTurn] = Field(default_factory=list, max_length=12)
+    lines: list[LabelLine] = Field(default_factory=list, max_length=120)  # the text read from a label, for mode label
 
 
 def conversation() -> str:
@@ -405,8 +437,34 @@ def word_messages(request: AgentRequest) -> list:
             *history_messages(request), {"role": "user", "content": ask}]
 
 
-async def ask_sarvam(key: str, messages: list, tools: list | None = None) -> dict:
-    body = {"model": AGENT_MODEL, "messages": messages, "max_tokens": 200, **({"tools": tools} if tools else {})}
+def label_messages(request: AgentRequest) -> list:
+    lines = "\n".join(f"{line.text} | x={round(line.x)} y={round(line.y)} w={round(line.w)} h={round(line.h)}" for line in request.lines)
+    return [{"role": "system", "content": LABEL_PROMPT}, {"role": "user", "content": lines}]
+
+
+def label_reply(content) -> dict | None:
+    """The model's JSON, shaped as the schema says, or None. Anything else in it is dropped."""
+    text = spoken(content)
+    text = text[text.find("{"): text.rfind("}") + 1] if "{" in text else ""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    as_text = lambda v: v.strip()[:200] if isinstance(v, str) and v.strip() else None  # noqa: E731
+    pack = data.get("packPerStrip")
+    entries = [{"label": e["label"].strip()[:60], "value": e["value"].strip()[:120]} for e in data.get("entries") or []
+               if isinstance(e, dict) and as_text(e.get("label")) and as_text(e.get("value"))][:40]
+    return {"name": as_text(data.get("name")), "generic": as_text(data.get("generic")),
+            "packPerStrip": pack if isinstance(pack, int) and 0 < pack < 1000 else None, "entries": entries}
+
+
+async def ask_sarvam(key: str, messages: list, tools: list | None = None, schema: dict | None = None) -> dict:
+    body = {"model": AGENT_MODEL, "messages": messages, "max_tokens": 900 if schema else 200, **({"tools": tools} if tools else {})}
+    if schema:
+        body["response_format"] = {"type": "json_schema", "json_schema": {"name": "label", "strict": True, "schema": schema}}
+        body["temperature"] = 0.1  # reading, not writing
     async with httpx.AsyncClient(timeout=AGENT_TIMEOUT_S) as client:
         response = await client.post(SARVAM_CHAT_URL, headers={"api-subscription-key": key}, json=body)
     response.raise_for_status()
@@ -422,12 +480,16 @@ def spoken(content) -> str:
 async def agent(request: AgentRequest):
     if conversation() == "rules":
         return {"error": "off" if env("SARVAM_API_KEY") else "key_not_set"}
-    if request.mode == "word" and not request.draft.strip():
+    if (request.mode == "word" and not request.draft.strip()) or (request.mode == "label" and not request.lines):
         return {"error": "unavailable"}
     if too_many_calls(agent_calls, AGENT_CALLS_PER_MINUTE):
         return {"error": "rate_limited"}
     deciding = request.mode == "decide"
     try:
+        if request.mode == "label":
+            message = await ask_sarvam(env("SARVAM_API_KEY"), label_messages(request), schema=LABEL_SCHEMA)
+            read = label_reply(message.get("content"))
+            return {"label": read} if read else {"error": "unavailable"}
         message = await ask_sarvam(env("SARVAM_API_KEY"), decide_messages(request) if deciding else word_messages(request),
                                    tool_schemas() if deciding else None)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:  # the browser falls back to the rules

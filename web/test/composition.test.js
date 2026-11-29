@@ -34,7 +34,7 @@ test('"Each capsule contains" with the ingredient on the same line', () => {
 test('Chemical name: the generic line, and the maker without "Manufactured by"', () => {
   const f = fields('CROCIN ADVANCE', 'Paracetamol Tablets IP 500 mg', 'Manufactured by: GSK Pharmaceuticals Ltd, Nashik', 'EXP 01/2028');
   assert.equal(f.generic, 'Paracetamol Tablets IP 500 mg');
-  assert.equal(f.composition, null);
+  assert.equal(f.composition, 'Paracetamol Tablets IP 500 mg', 'with no Composition line, the generic line names what it contains');
   assert.equal(f.maker, 'GSK Pharmaceuticals Ltd, Nashik');
 });
 

@@ -1,10 +1,10 @@
 // Turns OCR lines from each processed copy into fields, and accepts a field only when two copies agree.
 // OcrLine = { text, score, box: { x, y, w, h }, size? } (size: letter height, given by Cloud Vision for text in any direction)
-import { entriesOf, expiryOf, manufacturedOf, entryKey, labelKey } from './entries.js';
+import { entriesOf, expiryOf, manufacturedOf, entryKey, labelKey, entry, fits } from './entries.js';
 import { findIngredient } from './ingredients.js';
 
 const MIN_SCORE = 0.6; // shortcut: not tuned; set from real strip photos.
-const NOT_A_NAME = /\b(ltd|limited|labs?|laboratories|pharma\w*|mfg|mfd|manufactured|marketed|batch|b\.?\s?no|m\.?r\.?p|rs|price|incl|taxes|store|keep|dosage|dose|warning|caution|schedule|composition|each|contains|physician|directed|children|exp|date|use before|best before|ip \d|tablets ip|capsules ip|lic|net)\b/i;
+const NOT_A_NAME = /\b(ltd|limited|labs?|laboratories|pharma\w*|medicos|healthcare|remedies|industries|biotech|lifesciences|life sciences|private|pvt|company|marketed by|manufactured by|mfg|mfd|manufactured|marketed|batch|b\.?\s?no|m\.?r\.?p|rs|price|incl|taxes|store|keep|dosage|dose|warning|caution|schedule|composition|each|contains|physician|directed|children|exp|date|use before|best before|ip \d|tablets ip|capsules ip|lic|net)\b/i;
 const NUTRITION = /^(energy|protein|carbohydrate|total sugar|sugar|total fat|saturated fat|fat|sodium|fib(re|er)|calories)\b.*\d/i;
 
 export function toRows(lines) {
@@ -26,9 +26,27 @@ export function toRows(lines) {
   });
 }
 
-function findName(rows) {
-  const candidates = rows.flatMap((row) => row.items
-    .filter((i) => /[A-Za-z]{3}/.test(i.text) && !NOT_A_NAME.test(i.text))
+// The generic line: the ingredients ending with the dosage form, on one line or two ("Silodosin 8 mg and" /
+// "Dutasteride 0.5 mg Capsules"). It is the composition when no "Composition" line is printed, and never the name.
+const DOSAGE_END = /\b(tablets?|capsules?|syrup|suspension|injection|cream|gel|drops|ointment)\b(\s+(ip|bp|usp))?(\s+\d+(\.\d+)?\s?(mg|mcg|g|ml)\b)?\.?\s*$/i;
+const CARRIES_ON = /(\band|&|,|\bmg|\bwith)\s*$/i;
+function genericBlock(rows) {
+  for (let r = 0; r < rows.length; r += 1) {
+    const text = rows[r].text.trim();
+    const before = text.replace(DOSAGE_END, '').trim();
+    if (!DOSAGE_END.test(text) || !/[A-Za-z]{5}/.test(before) || /^(for|per|each|\d)/i.test(text)) continue;
+    const previous = rows[r - 1]?.text.trim();
+    return previous && CARRIES_ON.test(previous) && !/^\d/.test(previous) ? { text: `${previous} ${text}`, rows: [r - 1, r] } : { text, rows: [r] };
+  }
+  return null;
+}
+
+// The brand: the largest letters, but never the generic line or a line naming a dosage form or strength.
+const GENERIC_WORDS = /\b(tablets?|capsules?|syrup|suspension|injection|cream|gel|drops|ointment|hydrochloride)\b|\b\d+(\.\d+)?\s?(mg|mcg|ml|iu)\b|\b(ip|bp|usp)\b/i;
+const MARKS = /[®Ⓡ™]|\b(TM|R)\b(?=\s*$)/g;
+function findName(rows, skip = new Set()) {
+  const candidates = rows.flatMap((row, r) => (skip.has(r) ? [] : row.items)
+    .filter((i) => /[A-Za-z]{3}/.test(i.text) && !NOT_A_NAME.test(i.text) && !GENERIC_WORDS.test(i.text))
     .map((item) => ({ item, row })));
   if (!candidates.length) return null;
   const height = (i) => i.size ?? i.box.h; // letter height, whatever direction the text runs
@@ -36,7 +54,7 @@ function findName(rows) {
   // Brand and strength are often split into two boxes of similar height.
   return best.row.items
     .filter((i) => i === best.item || (height(i) >= height(best.item) * 0.75 && /^\W*\d{2,4}\s*(mg)?\W*$/i.test(i.text)))
-    .map((i) => i.text.trim())
+    .map((i) => i.text.replace(MARKS, '').trim())
     .join(' ');
 }
 
@@ -44,7 +62,8 @@ function findName(rows) {
 // or "10 Tablets". "IP" after the word is a pharmacopoeia mark, not a count.
 export function packSize(text) {
   const m = text.match(/\b(?:strip|pack)[ \t]+of[ \t]+(\d{1,3})\b/i)
-    ?? text.match(/(?<![\d.\w])\d{1,2}[ \t]*[x×][ \t]*(\d{1,3})(?![\d.])(?![ \t]*(?:cm|mm|ml|g)\b)/i)
+    // "1 x 10", "10x10", "20 x 7 x 10 Tablets": the last number is the count in one strip.
+    ?? text.match(/(?<![\d.\w])\d{1,3}(?:[ \t]*[x×][ \t]*\d{1,3})*[ \t]*[x×][ \t]*(\d{1,3})(?![\d.])(?![ \t]*(?:cm|mm|ml|g)\b)/i)
     ?? text.match(/(?<![\d.])(\d{1,3})[ \t]*(?:tablets|tabs?|capsules|caps?)\b(?![ \t]*ip\b)/i);
   const n = m ? Number(m[1]) : 0;
   return n > 0 ? n : null;
@@ -90,8 +109,9 @@ export function extractFields(ocrLines) {
   const all = rows.map((r) => r.text).join('\n');
   const first = (test) => rows.find((r) => test.test(r.text.trim()))?.text.trim() ?? null;
   const entries = entriesOf(rows); // every labelled entry printed: the metadata mesh
+  const generic = genericBlock(rows);
   return {
-    name: findName(rows),
+    name: findName(rows, new Set(generic?.rows ?? [])),
     ingredient: findIngredient(all),
     expiry: expiryOf(entries),
     manufactured: manufacturedOf(entries),
@@ -101,8 +121,8 @@ export function extractFields(ocrLines) {
     warnings: rows.filter((r) => /^(warning|caution)\b/i.test(r.text.trim())).map((r) => r.text.trim()),
     nutrition: rows.filter((r) => NUTRITION.test(r.text.trim())).map((r) => r.text.trim()),
     texts: rankTexts(lines.map((l) => ({ text: l.text, size: l.size ?? l.box.h }))),
-    composition: compositionOf(rows),
-    generic: rows.find((r) => GENERIC.test(r.text) && !COMPOSITION.test(r.text.trim()))?.text.trim() ?? null,
+    composition: compositionOf(rows) ?? generic?.text ?? null,
+    generic: rows.find((r) => GENERIC.test(r.text) && !COMPOSITION.test(r.text.trim()))?.text.trim() ?? generic?.text ?? null,
     maker: rows.map((r) => r.text.trim()).filter((t) => MAKER.test(t)).map((t) => t.replace(MAKER, '').trim()).find(Boolean) ?? null,
   };
 }
@@ -138,9 +158,20 @@ export function labelIdOf(name, expiry) {
   return expiry ? `${normalise(name)}|${expiry.year}-${expiry.month}${expiry.day ? `-${expiry.day}` : ''}` : normalise(name);
 }
 
+// Two copies often read the brand the same and differ only in what follows it ("Azicip 2500" / "Azicip 250 20",
+// "Okacet entender" / "Okacet"): the words they share from the start are the name.
+function sharedName(names) {
+  const [a, b] = names.filter(Boolean).map((n) => n.trim().split(/\s+/));
+  if (!a || !b) return null;
+  const shared = [];
+  for (let i = 0; i < Math.min(a.length, b.length) && normalise(a[i]) === normalise(b[i]); i += 1) shared.push(a[i]);
+  return shared.length && /[A-Za-z]{4}/.test(shared[0]) ? shared.join(' ') : null;
+}
+
 export function agree(copies) {
   const reading = {};
   for (const [field, key] of Object.entries(keyOf)) reading[field] = accept(copies.map((c) => c[field]), key);
+  reading.name ??= sharedName(copies.map((c) => c.name));
   for (const field of ['warnings', 'nutrition']) {
     const flat = copies.flatMap((c) => [...new Map(c[field].map((t) => [normalise(t), t])).values()]);
     const counts = new Map();
@@ -164,6 +195,47 @@ export function agree(copies) {
 }
 
 export const emptyReading = () => agree([]);
+
+// The second reader: Sarvam's model read the same text. Nothing it gives is used unless every copy read contains
+// it (letters and digits, ignoring spacing and punctuation). The rules lead; the model fills what they did not
+// find. The expiry is cross-checked: the two readers must not contradict each other (label-image-processing,
+// "Label read by two readers").
+const squash = (text) => String(text ?? '').toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
+const sameDate = (a, b) => Boolean(a && b) && a.year === b.year && a.month === b.month && (a.day ?? 0) === (b.day ?? 0);
+export function withModelReading(reading, model, copies) {
+  if (!model) return reading;
+  const texts = copies.filter((c) => c?.length).map((lines) => squash(lines.map((l) => l.text).join(' ')));
+  const inText = (value) => Boolean(squash(value)) && texts.length > 0 && texts.every((t) => t.includes(squash(value)));
+  const tallest = Math.max(1, ...copies.flat().map((l) => l.size ?? l.box?.h ?? 0));
+  const bigEnough = (name) => copies[0]?.some((l) => squash(l.text).includes(squash(name)) && (l.size ?? l.box?.h ?? 0) >= 0.7 * tallest);
+  const read = (model.entries ?? [])
+    .filter((e) => inText(e.value) && (e.label === 'Date' || inText(e.label)) && fits(e.label, e.value))
+    .map((e) => entry(e.label, e.value))
+    .filter((e) => e.label !== 'Date' || e.date); // "Date" is the model's word for an unlabelled date
+  const theirs = { expiry: expiryOf(read), manufactured: manufacturedOf(read) };
+  const known = new Set((reading.entries ?? []).map((e) => labelKey(e.label)));
+  const merged = { ...reading, entries: [...(reading.entries ?? []), ...read.filter((e) => !known.has(labelKey(e.label)))] };
+  const ours = { expiry: reading.expiry, manufactured: reading.manufactured };
+  // The readers contradict each other only when both found an expiry and they differ. (Measured on the VoAI
+  // dataset, the model pairs stamped values less reliably than the rules, so it does not veto them otherwise.)
+  const clash = Boolean(ours.expiry && theirs.expiry && !sameDate(ours.expiry, theirs.expiry));
+  merged.expiry = clash ? null : ours.expiry ?? theirs.expiry;
+  merged.manufactured = clash ? null : ours.manufactured ?? theirs.manufactured;
+  // After merging, an expiry must still be later than the manufacturing date: what the model added gives way.
+  const time = (d) => Date.UTC(d.year, d.month - 1, d.day ?? 28);
+  if (merged.expiry && merged.manufactured && time(merged.expiry) <= time(merged.manufactured)) {
+    if (!ours.manufactured) merged.manufactured = null;
+    else if (!ours.expiry) merged.expiry = null;
+    else merged.expiry = merged.manufactured = null;
+  }
+  const name = model.name?.replace(/[®Ⓡ™]/g, '').trim();
+  if (!merged.name && name && inText(name) && bigEnough(name) && !NOT_A_NAME.test(name)) merged.name = name;
+  if (!merged.composition && model.generic && inText(model.generic)) merged.composition = model.generic;
+  if (!merged.generic && model.generic && inText(model.generic)) merged.generic = model.generic;
+  if (!merged.packCount && model.packPerStrip && texts.every((t) => t.includes(String(model.packPerStrip)))) merged.packCount = model.packPerStrip;
+  merged.labelId = labelIdOf(merged.name, merged.expiry);
+  return merged;
+}
 
 // Adds a new read to what is already known about the same strip, keeping the first accepted value of
 // each field. A different name or expiry means a different strip (an expired strip may share the name),

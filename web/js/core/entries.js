@@ -48,7 +48,7 @@ const labelLike = (t) => /^[A-Za-z][A-Za-z .'/&-]*$/.test(t) && t.length <= 30 &
 const valueLike = (t) => /\d/.test(t);
 const tidy = (label) => label.trim().replace(/[\s:\-]+$/, '').trim();
 
-function entry(label, value) {
+export function entry(label, value) {
   const date = parseDate(value);
   const kind = labelKind(label) ?? (date ? 'date' : 'text');
   return { label: tidy(label), value: value.trim(), kind, ...(date && kind !== 'text' ? { date } : {}) };
@@ -84,81 +84,171 @@ function scan(text) {
 
 // Text running up or down the strip: letters much smaller than a box that is taller than it is wide.
 const sideways = (item) => Boolean(item.size && item.box && item.box.h > item.box.w && item.size < item.box.h * 0.6);
-const short = (t) => t.trim().split(/\s+/).length <= 3 || Boolean(parseDate(t));
 
-// The label a value on a later line belongs to: with positions, the nearest label above it or to its left;
-// without them, the first one waiting (labels in one column, values in the next).
-function owner(pending, item, r) {
-  const live = pending.filter((p) => p.row < r && r - p.row <= WINDOW);
-  if (!live.length) return null;
-  if (!item.box || live.some((p) => !p.box)) return live[0];
-  const left = live.filter((p) => p.box.x <= item.box.x + item.box.w / 2);
-  const cost = (p) => (item.box.y - p.box.y) + 0.5 * Math.abs(item.box.x - p.box.x);
-  return left.length ? left.reduce((a, b) => (cost(b) < cost(a) ? b : a)) : null;
+// What a label can take, and what a value is. Dates only ever go to date labels, so a price can never become a date.
+const PRICE_LABEL = /^(m\.?\s?r\.?\s?p|price|rs|₹|mrp)\b|\b(m\.?\s?r\.?\s?p|rs\.?)\s*[:₹.]*$/i;
+const BATCH_LABEL = /^(batch|b\.?\s?no|lot)\b/i;
+const DATE_LABEL = /\b(date|dt)\b\.?$/i;
+function labelType(label) {
+  if (labelKind(label) || DATE_LABEL.test(label.trim().replace(/[:\s]+$/, ''))) return 'date';
+  if (PRICE_LABEL.test(label.trim())) return 'price';
+  if (BATCH_LABEL.test(label.trim())) return 'batch';
+  return 'any';
+}
+const PRICE = /^(?:rs\.?\s*)?₹?\s*\d{1,5}\s?[.,]\s?\d{2}$/i;
+function valueType(value) {
+  if (parseDate(value)) return 'date';
+  if (PRICE.test(value.trim())) return 'price';
+  if (/[a-z]/i.test(value) && /\d/.test(value) && !/\s/.test(value.trim())) return 'code';
+  return 'other';
+}
+const ACCEPTS = { date: ['date'], price: ['price'], batch: ['code', 'other'], any: ['code', 'other'] };
+// Whether a value can belong to a label: a date to a date label, an amount to a price, never a price to a date.
+export const fits = (label, value) => labelType(label) === 'any' ? valueType(value) !== 'date' || label === 'Date' : ACCEPTS[labelType(label)].includes(valueType(cleanValue(value)));
+
+// "74. 77" is 74.77: a stamped value can carry a space after its decimal point.
+const cleanValue = (value) => value.trim().replace(/^[:\s]+/, '').replace(/(\d)[.,]\s+(\d{2})\b/g, '$1.$2');
+// A label and value stamped together with no colon: "B. NO. 6N40070", "B.No.GST41114", "Rs.31.94".
+const INLINE = /^((?:[A-Za-z]{1,6}\.\s?){1,3})\s*(\S*\d.*)$/;
+
+// One OCR line split into what it holds: complete pairs, a lone label, a lone value, or nothing useful.
+function piecesOf(text) {
+  const colon = text.indexOf(':');
+  if (colon === 0) return { value: text.slice(1).trim() }; // ": 120.00" printed beside its label
+  if (colon > 0 && labelLike(text.slice(0, colon).trim())) {
+    const value = text.slice(colon + 1).trim();
+    return value ? { pairs: [entry(text.slice(0, colon), value)] } : { label: text.slice(0, colon) };
+  }
+  const { pairs, waiting } = scan(text);
+  if (pairs.length || waiting) return { pairs, label: waiting ?? undefined };
+  if (parseDate(text)) return { value: text }; // "AUG. 2024" is a date, not the label "AUG." with the value 2024
+  const inline = text.match(INLINE);
+  if (inline && labelLike(inline[1].trim()) && inline[2].trim().split(/\s+/).length <= 3) return { pairs: [entry(inline[1], inline[2])] };
+  if (labelLike(text)) return { label: text };
+  if (valueLike(text) && text.trim().split(/\s+/).length <= 3) return { value: text };
+  return {};
+}
+
+// Labels and values that did not pair inside a line are matched in reading order, by type, each value to a label
+// to its left and at most a few lines away; among the possible matches the one with the least vertical distance
+// wins. This handles values stamped half a line off their labels, labels in a side column, and a missing value.
+function matchInOrder(labels, values) {
+  const m = labels.length;
+  const n = values.length;
+  if (!m || !n) return [];
+  const SKIP = 1e6;
+  const cost = (i, j) => {
+    const l = labels[i];
+    const v = values[j];
+    if (!ACCEPTS[l.type].includes(v.type)) return Infinity;
+    if (l.box.x > v.box.x + v.box.w / 2) return Infinity; // a label is to the left of, or above, its value
+    const dy = (v.box.y + v.box.h / 2) - (l.box.y + l.box.h / 2);
+    const line = Math.max(l.box.h, v.box.h, 1);
+    // Stamped dates, prices and batch numbers may sit a line or two off their label; anything else must share its line.
+    if (Math.abs(dy) > (l.type === 'any' ? 0.6 : 3) * line) return Infinity;
+    const gap = Math.max(0, v.box.x - (l.box.x + l.box.w)); // the nearer label beside a value wins
+    if (l.type === 'any' && gap > 6 * line) return Infinity;
+    return (dy / line) ** 2 + (gap / (8 * line)) ** 2;
+  };
+  // best[i][j]: least cost for labels i.. and values j.., values kept in order, each label used at most once.
+  const best = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  const pick = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(null));
+  for (let i = m; i >= 0; i -= 1) {
+    for (let j = n; j >= 0; j -= 1) {
+      if (j === n) { best[i][j] = 0; continue; }
+      if (i === m) { best[i][j] = SKIP * (n - j); continue; }
+      const options = [[best[i + 1][j], 'label'], [SKIP + best[i][j + 1], 'value']];
+      const c = cost(i, j);
+      if (c < Infinity) options.push([c + best[i + 1][j + 1], 'pair']);
+      const [value, move] = options.reduce((a, b) => (b[0] < a[0] ? b : a));
+      best[i][j] = value;
+      pick[i][j] = move;
+    }
+  }
+  const pairs = [];
+  for (let i = 0, j = 0; i < m && j < n;) {
+    const move = pick[i][j];
+    if (move === 'pair') { pairs.push([labels[i], values[j]]); i += 1; j += 1; } else if (move === 'label') i += 1; else j += 1;
+  }
+  return pairs;
 }
 
 // rows: [{ items: [{ text, box? }] }] in reading order, items left to right.
 export function entriesOf(rows) {
   const entries = [];
-  const pending = []; // { label, row, box }
+  const labels = [];
+  const values = [];
   rows.forEach((row, r) => {
-    let before = null; // a label just before, in this row
-    const wait = (label, box) => {
-      for (let i = pending.length - 1; i >= 0; i -= 1) if (pending[i].row === r) pending.splice(i, 1); // passed over
-      before = { label, row: r, box };
-      pending.push(before);
-    };
-    const take = (text, item) => {
-      const label = before ?? (short(text) ? owner(pending, item, r) : null);
-      if (label) {
-        entries.push(entry(label.label, text));
-        pending.splice(pending.indexOf(label), 1);
-      }
-      before = null;
-    };
-    for (const item of row.items) {
+    row.items.forEach((item, k) => {
       const text = item.text.trim();
-      if (!text || sideways(item)) continue;
-      const colon = text.indexOf(':');
-      if (colon > 0 && labelLike(text.slice(0, colon).trim())) {
-        const value = text.slice(colon + 1).trim();
-        if (value) {
-          entries.push(entry(text.slice(0, colon), value));
-          before = null;
-        } else wait(text.slice(0, colon), item.box);
-        continue;
+      if (!text || sideways(item)) return;
+      const box = item.box ?? { x: k * 100, y: r * 10, w: 90, h: 10 }; // no positions: one row per line
+      const found = piecesOf(text);
+      entries.push(...(found.pairs ?? []));
+      if (found.label) labels.push({ text: found.label, type: labelType(found.label), box });
+      if (found.value) {
+        const value = cleanValue(found.value);
+        values.push({ text: value, type: valueType(value), box: found.label ? { ...box, x: box.x + box.w / 2 } : box });
       }
-      const { pairs, waiting } = scan(text);
-      if (pairs.length || waiting) {
-        entries.push(...pairs);
-        if (waiting) wait(waiting, item.box);
-        else before = null;
-      } else if (labelLike(text)) wait(text, item.box);
-      else if (valueLike(text)) take(text, item);
-      else before = null;
-    }
+    });
   });
+  const byRead = (a, b) => (a.box.y + a.box.h / 2) - (b.box.y + b.box.h / 2) || a.box.x - b.box.x;
+  labels.sort(byRead);
+  values.sort(byRead);
+  const used = new Set();
+  for (const [label, value] of matchInOrder(labels, values)) {
+    entries.push(entry(label.text, value.text));
+    used.add(value);
+  }
+  // Dates printed with no label. Two: a medicine always expires after it is made, so the later is the expiry.
+  // One: kept as a printed date, never the expiry.
+  if (!entries.some((e) => e.kind === 'expiry' && e.date)) {
+    const loose = values.filter((v) => !used.has(v) && v.type === 'date').map((v) => ({ text: v.text, date: parseDate(v.text) }));
+    const distinct = [...new Map(loose.map((d) => [`${d.date.year}-${d.date.month}-${d.date.day}`, d])).values()];
+    if (distinct.length === 2) {
+      const [early, late] = distinct.sort((a, b) => utc(a.date) - utc(b.date));
+      if (!entries.some((e) => e.kind === 'manufactured')) entries.push({ label: 'Date', value: early.text, kind: 'manufactured', date: early.date, inferred: true });
+      entries.push({ label: 'Date', value: late.text, kind: 'expiry', date: late.date, inferred: true });
+    } else {
+      for (const d of distinct) entries.push({ label: 'Date', value: d.text, kind: 'date', date: d.date });
+    }
+  }
   const seen = new Set();
-  return entries.filter((e) => e.value && !seen.has(entryKey(e)) && seen.add(entryKey(e)));
+  return entries.map((e) => ({ ...e, value: cleanValue(e.value) }))
+    .filter((e) => e.value && !seen.has(entryKey(e)) && seen.add(entryKey(e)));
 }
+
+const utc = (d) => Date.UTC(d.year, d.month - 1, d.day ?? 28);
 
 // Spacing, case and punctuation may differ between copies; "M.R.P" and "MR.P" are the same label.
 export const labelKey = (label) => clean(label).replace(/\b([a-z])\s(?=[a-z]\b)/g, '$1').replace(/\s+/g, ' ');
 export const entryKey = (e) => `${labelKey(e.label)}=${clean(e.value).replace(/\s+/g, '')}`;
 
-// The date an EXP label gives, or null: never a manufacturing or other date.
-export const expiryOf = (entries) => entries.find((e) => e.kind === 'expiry' && e.date)?.date ?? null;
-export const manufacturedOf = (entries) => entries.find((e) => e.kind === 'manufactured' && e.date)?.date ?? null;
+// The expiry and manufacturing dates read. An expiry that is not later than the manufacturing date read with it
+// means one of them was misread, so neither is given.
+function datesOf(entries) {
+  const expiry = entries.find((e) => e.kind === 'expiry' && e.date)?.date ?? null;
+  const manufactured = entries.find((e) => e.kind === 'manufactured' && e.date)?.date ?? null;
+  if (expiry && manufactured && utc(expiry) <= utc(manufactured)) return { expiry: null, manufactured: null };
+  return { expiry, manufactured };
+}
+export const expiryOf = (entries) => datesOf(entries).expiry;
+export const manufacturedOf = (entries) => datesOf(entries).manufactured;
+// A single date printed with no label: said as a printed date, never as the expiry.
+export const loneDateOf = (entries) => {
+  const dated = entries.filter((e) => e.date);
+  return dated.length === 1 && dated[0].kind === 'date' ? dated[0].date : null;
+};
 
 // Which entry a question asks about: shared words between the question and a label, after mapping synonyms.
 const SAME = {
   price: 'mrp', cost: 'mrp', costs: 'mrp', rate: 'mrp', mrp: 'mrp', made: 'mfg', make: 'mfg', manufactured: 'mfg',
   manufacture: 'mfg', manufacturing: 'mfg', mfg: 'mfg', mfd: 'mfg', mg: 'mfg', batch: 'batch', lot: 'batch',
   licence: 'lic', license: 'lic', lic: 'lic', expiry: 'exp', expire: 'exp', expires: 'exp', exp: 'exp',
-  colour: 'colour', color: 'colour', storage: 'store', store: 'store', stored: 'store', no: 'no', number: 'no',
+  colour: 'colour', color: 'colour', storage: 'store', store: 'store', stored: 'store', no: 'no', number: 'no', rs: 'mrp', rupees: 'mrp',
 };
 const WEAK = new Set(['no', 'date']);
-const words = (text) => labelKey(String(text).replace(/\.(?=\S)/g, '')).split(' ').filter(Boolean).map((w) => SAME[w] ?? w); // "MR.P" is "MRP"
+const words = (text) => labelKey(String(text).replace(/\bB\.?\s?No\b/gi, 'batch no').replace(/\.(?=\S)/g, '')).split(' ').filter(Boolean).map((w) => SAME[w] ?? w); // "MR.P" is "MRP"
 export function findEntry(entries, question) {
   const asked = new Set(words(question).filter((w) => w.length > 1));
   let best = null;

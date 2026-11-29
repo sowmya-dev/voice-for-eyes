@@ -135,6 +135,36 @@ def test_mesh_when_wording_labels_only_when_deciding(monkeypatch):
     assert client.post("/api/agent", json={"mode": "word", "lang": "en", "draft": "x", "mesh": ["a" * 121]}).status_code == 422
 
 
+def test_label_mode_reads_text_into_json(monkeypatch):
+    content = json.dumps({"name": "Spasmonil", "generic": "Dicyclomine Hydrochloride and Paracetamol Tablets", "packPerStrip": 10,
+                          "entries": [{"label": "B.No.", "value": "GST41114"}, {"label": "x", "value": ""}, "junk"], "extra": "dropped"})
+    asked = []
+
+    async def fake(key, messages, tools=None, schema=None):
+        asked.append((messages, tools, schema))
+        return {"content": content}
+
+    monkeypatch.setenv("SARVAM_API_KEY", "k")
+    monkeypatch.setattr(main, "ask_sarvam", fake)
+    lines = [{"text": "SpasmonilⓇ", "x": 230, "y": 300, "w": 330, "h": 60}, {"text": "B.No.GST41114", "x": 270, "y": 540, "w": 200, "h": 20}]
+    reply = client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": lines}).json()
+    assert reply == {"label": {"name": "Spasmonil", "generic": "Dicyclomine Hydrochloride and Paracetamol Tablets", "packPerStrip": 10,
+                               "entries": [{"label": "B.No.", "value": "GST41114"}]}}
+    messages, tools, schema = asked[0]
+    assert tools is None and schema == main.LABEL_SCHEMA
+    assert "SpasmonilⓇ | x=230 y=300 w=330 h=60" in messages[-1]["content"] and "never add, correct or guess" in messages[0]["content"]
+
+
+def test_label_mode_limits_and_bad_replies(monkeypatch):
+    assert main.label_reply("not json") is None and main.label_reply("[1, 2]") is None
+    assert main.label_reply('{"name": 5, "packPerStrip": 5000, "entries": []}') == {"name": None, "generic": None, "packPerStrip": None, "entries": []}
+    sarvam(monkeypatch, {"content": "{}"})
+    assert client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": []}).json() == {"error": "unavailable"}
+    many = [{"text": "a"}] * 121
+    assert client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": many}).status_code == 422
+    assert client.post("/api/agent", json={"mode": "label", "lang": "en", "lines": [{"text": "a" * 201}]}).status_code == 422
+
+
 def test_history_is_limited(monkeypatch):
     sarvam(monkeypatch, TALK_REPLY)
     many = [{"role": "user", "text": "hi"}] * 13

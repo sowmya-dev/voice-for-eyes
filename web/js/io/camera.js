@@ -1,5 +1,5 @@
 // Camera preview, frame grabbing and torch. The one <video> element is never moved or re-created.
-const MAX_WIDTH = 1280;
+const MAX_WIDTH = 1920; // small stamped dates need the pixels: full resolution read blurred dates that 1600 px missed
 const FRAMES = 7;
 const FRAME_GAP_MS = 60;
 
@@ -10,7 +10,7 @@ export function createCamera(video) {
   async function start() {
     if (!window.isSecureContext || !navigator.mediaDevices) throw new DOMException('insecure', 'InsecureContext');
     if (track?.readyState === 'live') return;
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: MAX_WIDTH }, height: { ideal: 720 } } });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: MAX_WIDTH }, height: { ideal: 1080 } } });
     [track] = stream.getVideoTracks();
     video.srcObject = stream;
     await video.play().catch(() => {}); // muted video may still need a tap in some browsers

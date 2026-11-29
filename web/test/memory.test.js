@@ -33,14 +33,15 @@ test('Same name, different expiry: the new expiry is used', () => {
 });
 
 // ---------- answers from the remembered label ----------
-test('Follow-up question: answered from memory without reading the camera', async () => {
-  const t = setup({ readings: [reading()] });
+test('Follow-up question: one look, the same strip, answered from memory without asking to move', async () => {
+  const t = setup({ readings: [reading(), noExpiry({ name: null, lines: [] })] });
   await t.hear('What is this tablet?');
   const reads = t.captures();
   t.clear();
   await t.hear('When does it expire?');
-  assert.equal(t.captures(), reads);
-  assert.match(t.said[0].text, /^The expiry is on /);
+  assert.equal(t.captures(), reads + 1, 'one look');
+  assert.match(t.said[0].text, /^The expiry is on February 2027/, 'the look saw nothing new, so memory answers');
+  assert.doesNotMatch(t.text(), /Move the medicine|Hold the phone|hold it still|show me/i, 'no request to move the strip');
 });
 
 test('New tablet: "What is this tablet?" reads the camera again', async () => {
@@ -66,8 +67,11 @@ test('Long pause: 20 minutes later the answer still comes from memory', async ()
   await t.hear('What is this tablet?');
   t.advance(20 * 60 * 1000);
   const reads = t.captures();
+  t.clear();
   await t.hear('When does it expire?');
-  assert.equal(t.captures(), reads);
+  assert.equal(t.captures(), reads + 1, 'one look, no more');
+  assert.match(t.said[0].text, /^The expiry is on February 2027/);
+  assert.doesNotMatch(t.text(), /Move the medicine|Hold the phone|hold it still|show me/i, 'no request to move the strip');
 });
 
 test('Same tablet asked again: one look, nothing new, answered without asking to move', async () => {

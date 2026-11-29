@@ -34,7 +34,7 @@ test('Follow-up in context: the model sees the last turns and the expiry comes f
   const history = decides(t)[1].history.map((h) => `${h.role}: ${h.text}`);
   assert.deepEqual(history.slice(0, 2), ['user: what is this tablet', `assistant: ${t.views.find((v) => /^This is Dolo 650/.test(v.spoken)).spoken}`]);
   assert.match(t.said[0].text, /^The expiry is on February 2027\./);
-  assert.equal(t.captures(), reads, 'no new read');
+  assert.equal(t.captures(), reads + 1, 'one look, then memory');
 });
 
 test('Asks back: an unclear request gets a short question, and nothing is read', async () => {
@@ -264,7 +264,7 @@ test('Too slow or failing: the keyword rules and fixed sentences, and no wording
   assert.equal(worded(t).length, 0, 'the model is not asked again on the same turn');
   t.clear();
   await t.hear('understood');
-  assert.equal(t.said[0].text, "Okay. I'm here if you need anything else.");
+  assert.equal(t.said[0].text, 'Okay.');
   assert.equal(decides(t).length, 2, 'the next utterance tries the model again');
 });
 
@@ -313,7 +313,7 @@ test('Acknowledged without the agent: "understood" or "sare" gets a short reply,
     const reads = t.captures();
     t.clear();
     await t.hear(said);
-    assert.deepEqual(t.said.map((s) => s.text), ["Okay. I'm here if you need anything else."], said);
+    assert.deepEqual(t.said.map((s) => s.text), ['Okay.'], said);
     assert.equal(t.captures(), reads, said);
   }
 });
@@ -338,5 +338,5 @@ test('Without the agent: "artham ayyindi" confirms the risk, "hmm" does not; "sa
   await u.hear('When does it expire?');
   u.clear();
   await u.hear('understood');
-  assert.equal(u.said[0].text, 'Okay. Ask me anything else when you are ready.', 'a plain acknowledgement closes the offer');
+  assert.equal(u.said[0].text, 'Okay.', 'a plain acknowledgement closes the offer');
 });

@@ -394,8 +394,9 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   async function medicine(intent, turn, ctx) {
     const known = remembered();
     if (known && complete(known.reading, today()) && !namesAnotherMedicine(ctx.text, known.reading)) {
-      if (!(intent.name === 'identify' && intent.aspect === 'all') || ctx.fromOffer) return finishMedicine(intent, known.reading, turn, ctx);
-      // "What is this tablet?" takes one look: a different strip replaces the remembered one, otherwise memory answers.
+      if (ctx.fromOffer) return finishMedicine(intent, known.reading, turn, ctx); // a "yes" to what was just offered
+      // Every medicine question takes one look, so a swapped strip is never answered with the old one's details:
+      // a different strip replaces the remembered one, otherwise memory answers. No request to move the strip.
       look(ctx.asked);
       const glance = await capture();
       if (stale(turn)) return;

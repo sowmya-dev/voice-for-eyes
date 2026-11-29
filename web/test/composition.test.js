@@ -66,7 +66,7 @@ test('Composition printed: answered from memory', async () => {
   const reads = t.captures();
   t.clear();
   await t.hear('What does it contain?');
-  assert.equal(t.captures(), reads);
+  assert.equal(t.captures(), reads + 1, 'one look');
   assert.equal(t.said[0].text, 'It contains Paracetamol IP 650 mg.');
 });
 

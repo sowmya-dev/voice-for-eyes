@@ -83,7 +83,7 @@ test('No recount after each answer: the strip model is asked once for a strip', 
 });
 
 test('a tablet taken, or a different strip, lets the silent count run again', async () => {
-  const t = setup({ readings: [reading(), reading(), reading({ name: 'Crocin' })], counts: [CANT] });
+  const t = setup({ readings: [reading(), reading(), reading(), reading({ name: 'Crocin' })], counts: [CANT] });
   await t.hear('What is this tablet?');
   assert.equal(t.countCalls(), 1);
   await t.hear('I took one');

@@ -34,7 +34,7 @@ test('Offer declined: a short, polite reply', async () => {
   await t.hear('When does it expire?');
   t.clear();
   await t.hear('no thanks');
-  assert.equal(t.said[0].text, 'Okay. Ask me anything else when you are ready.');
+  assert.equal(t.said[0].text, 'Okay.');
 });
 
 test('After identification the count is offered when counting is available', async () => {

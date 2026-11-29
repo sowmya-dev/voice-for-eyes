@@ -21,6 +21,15 @@ test('Different strip: the first answer about Crocin says it is a different stri
   assert.equal(times(t, DIFFERENT), 0, 'said once');
 });
 
+test('Different strip, then the expiry: Crocin\'s expiry is given, never Dolo 650\'s', async () => {
+  const t = setup({ readings: [reading(), crocin({ expiry: { year: 2028, month: 5, day: null } })] });
+  await t.hear('What is this tablet?');
+  t.clear();
+  await t.hear('When does it expire?');
+  assert.ok(t.said[0].text.startsWith(`${DIFFERENT} The expiry is on May 2028.`), t.said[0].text);
+  assert.doesNotMatch(t.text(), /February 2027|Dolo/);
+});
+
 test('Same name, different expiry: the expired warning still comes first', async () => {
   const t = setup({ readings: [reading(), expired()] });
   await t.hear('What is this tablet?');

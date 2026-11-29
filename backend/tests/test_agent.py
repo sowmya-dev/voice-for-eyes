@@ -102,14 +102,14 @@ def test_word_carries_the_draft_and_the_sentences_to_keep_and_no_tools(monkeypat
     assert "Draft: The expiry is on February 2027." in messages[-1]["content"] and "Keep word for word:\nPlease get a new one." in messages[-1]["content"]
 
 
-def test_small_talk_around_answers(monkeypatch):
+def test_on_point(monkeypatch):
     asked = sarvam(monkeypatch, {"content": "The expiry is on February 2027.", "tool_calls": None})
     client.post("/api/agent", json={"mode": "word", "lang": "en", "draft": "The expiry is on February 2027."})
     decide("okay")
     word_system, decide_system = asked[0][0][0]["content"], asked[1][0][0]["content"]
-    assert "a short natural opening" in word_system and "a short friendly closing that is not a question" in word_system
-    assert "Vary the opening and the closing" in word_system
-    assert "you may keep the conversation going with a short follow-up" in decide_system
+    assert "just the answer" in word_system and "No opening and no closing" in word_system and "I hope that helps" in word_system
+    assert "Ask a question only when you need an answer, and keep it short and direct" in decide_system
+    assert "Talk casually" in decide_system
 
 
 def test_history_is_limited(monkeypatch):

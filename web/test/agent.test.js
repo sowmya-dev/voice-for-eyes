@@ -1,6 +1,6 @@
 // The conversation agent: Sarvam's model understands, acts and words replies, while the facts and the safety
 // sentences stay with the label and the rules. The model is faked; its replies follow the two live calls of
-// 2026-11-30 (openspec/changes/conversational-agent/design.md).
+// 2026-11-29 (openspec/changes/conversational-agent/design.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, reading, expired, noExpiry } from './helpers.js';

@@ -92,7 +92,7 @@ Each row maps a statement in [`problem-statement.md`](../problem-statement.md) t
 | OpenCV | platform-and-privacy: Web client |
 
 ## Departures from the submitted prompt
-Decision on 2026-11-27: submit a web app and build Android later (D1-D6). D7-D16 are user decisions on 2026-11-28, D17 and D18 on 2026-11-30. `problem-statement.md` is unchanged.
+Decision on 2026-11-27: submit a web app and build Android later (D1-D6). D7-D16 are user decisions on 2026-11-28, D17 and D18 on 2026-11-29. `problem-statement.md` is unchanged.
 
 | ID | Prompt says | Specs now say |
 |---|---|---|
@@ -112,8 +112,8 @@ Decision on 2026-11-27: submit a web app and build Android later (D1-D6). D7-D16
 | D14 | Spend five seconds cleaning the image | Five seconds, or 17 seconds once the name or expiry has been read (user, 2026-11-28) |
 | D15 | At most three retries | Three requests of any kind, camera fixes included, then back to the landing screen (user, 2026-11-28; an earlier five-try rule was dropped) |
 | D16 | On-device OCR with PaddleOCR | Google Cloud Vision from the app server when its key is set; PaddleOCR on the device otherwise (user, 2026-11-28) |
-| D17 | Say exactly: "I can't read this. Move the medicine up/down/left/right so I can see the expiry date." | An expiry date that is not found is said as "The expiry date is not found.", then "Move the medicine left/right/up/down so I can see it." (user, 2026-11-30) |
-| D18 | Language-specific keyword rules, without an LLM, decide the intent | Sarvam's conversational model understands each utterance in context, talks naturally and calls the app's actions; medicine facts and safety sentences still come only from the label and the rules, word for word for safety and dosage; the keyword rules are the fallback; emergency words are checked first (user, 2026-11-30) |
+| D17 | Say exactly: "I can't read this. Move the medicine up/down/left/right so I can see the expiry date." | An expiry date that is not found is said as "The expiry date is not found.", then "Move the medicine left/right/up/down so I can see it." (user, 2026-11-29) |
+| D18 | Language-specific keyword rules, without an LLM, decide the intent | Sarvam's conversational model understands each utterance in context, talks naturally and calls the app's actions; medicine facts and safety sentences still come only from the label and the rules, word for word for safety and dosage; the keyword rules are the fallback; emergency words are checked first (user, 2026-11-29) |
 
 On-device voice detection and language identification are unchanged; speech-to-text follows D9. Whether the on-device models run in a browser is unverified until the spike described in the platform-and-privacy design.
 

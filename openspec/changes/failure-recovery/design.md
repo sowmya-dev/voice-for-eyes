@@ -3,7 +3,7 @@
 ## Context
 Decides what happens when speech or the label cannot be understood. Works with voice-interaction, label-image-processing and safety-rules. See [`proposal.md`](proposal.md) for the motivation.
 
-**As built (2026-11-28):** When no single direction can be worked out (nothing is cut off), the app says what it cannot read and asks to flip or turn the strip; it does not invent a direction. Since 2026-11-30 (decision 10) the move sentence is said only when one direction applies, and a missing expiry is "not found". Cut strips are not detected. Counting requests are made only when a strip model is configured. Camera limits in `web/js/core/guidance.js` are untuned.
+**As built (2026-11-28):** When no single direction can be worked out (nothing is cut off), the app says what it cannot read and asks to flip or turn the strip; it does not invent a direction. Since 2026-11-29 (decision 10) the move sentence is said only when one direction applies, and a missing expiry is "not found". Cut strips are not detected. Counting requests are made only when a strip model is configured. Camera limits in `web/js/core/guidance.js` are untuned.
 
 **As built (2026-11-29):** One request per strip in a session (decision 9): the entire strip, just one strip, or the printed side. "Just one strip" needs a detector that outlines strips, which today is only `sam3`; the default Roboflow model outlines none, so with it that request is never made. The request screen has its own heading for each of the three and shows no note, attempt counter or photo button.
 
@@ -56,7 +56,7 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Pseudo-technical:** `entry.countAsked = true after the first request for this strip; count(): result = countOnce(); if !counted and !entry.countAsked: ask once (show_strip | one_strip | show_print), look again; then answer (count | several | used_only | give_up) with no further request`
 
 ### 10. Not found, not unreadable
-- **Status:** Agreed (user, 2026-11-30: "IF expirty label is NOT found in the strip, INSTEAD of saying \"I could not read\", just tell \"It is not found\"")
+- **Status:** Agreed (user, 2026-11-29: "IF expirty label is NOT found in the strip, INSTEAD of saying \"I could not read\", just tell \"It is not found\"")
 - **Plain English:** "I can't read" sounds like the app is failing. When the expiry date is simply not there in what the camera sees, the app says so plainly: "The expiry date is not found." Then it says where to move the strip, now in a shorter sentence. When only the name is missing, the app still says it can't read the name, so it never claims the expiry is missing when it is not. After the third request, if the name is known and the expiry is not, the last message says the expiry of that medicine is not found. This departs from the prompt's exact sentence (D17).
 - **Pseudo-technical:** `missing = !expiry ? 'unreadable.expiry' ("The expiry date is not found.") : 'unreadable.name'; instruction = [blur.readable?, missing, dir ? blur.move ("Move the medicine {dir} so I can see it.") : closer | farther | turn_over]; giveUp(read) = name && !expiry ? 'retry.no_expiry' : 'retry.final'`
 

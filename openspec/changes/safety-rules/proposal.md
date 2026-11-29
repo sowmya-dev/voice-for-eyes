@@ -4,6 +4,7 @@
 A wrong expiry or dosage answer can harm a user who cannot check the label.
 
 ## What Changes
+- Every labelled date is read with its label; the expiry comes only from an EXP word beside its date, in any layout.
 - Words of understanding ("understood", "artham ayyindi", "samajh gaya") confirm the risk question.
 - Deterministic rule engine for label-only expiry and dosage answers.
 - Expired warning, no dosage for expired medicine and risk confirmation.

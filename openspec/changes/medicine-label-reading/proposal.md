@@ -4,6 +4,7 @@
 The user needs short spoken answers about medicines and food from what is printed.
 
 ## What Changes
+- Every labelled entry printed on the strip is gathered and kept with it, and any printed detail can be asked about.
 - A missing expiry date is said as not found (failure-recovery decision 10).
 - Danger-first identification with purpose from a bundled table.
 - Printed-only counts, food labels, follow-ups and spoken templates.

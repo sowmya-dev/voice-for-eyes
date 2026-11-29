@@ -29,13 +29,13 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Pseudo-technical:** `intent = first rule in table[lang] matching normalise(text), else "unknown"; rule order breaks ties`
 
 ### 5. Keyword rules are the fallback
-- **Status:** Agreed (user, 2026-11-30: "We cannot hard define responses and dialogues, that's the whole point we use sarvam model")
+- **Status:** Agreed (user, 2026-11-29: "We cannot hard define responses and dialogues, that's the whole point we use sarvam model")
 - **Plain English:** Sarvam's conversational model now understands what the user says (see `conversational-agent`). The keyword rules stay for when it cannot be reached: no key, no network, an error or a slow reply. They also learn acknowledgements, so "understood" or "sare" offline gets "Okay." instead of "I couldn't hear that clearly". Emergency words are still checked first, before any model, so help is never delayed.
 - **Pseudo-technical:** `urgent(text) -> safety path at once; else agent.decide(...) ?? route(text); route(): ... acknowledgement(text) in (understand | agree | filler) -> 'acknowledge' (before 'yes')`
 
 ### 6. Asking for the name
-- **Status:** Agreed (user, 2026-11-30: "In English, if I ask \"What is the name of the tablet\", it is not able to understand")
-- **Plain English:** "What is the name of the tablet?" matched no keyword rule, so without the model it was treated as noise. The app the user tested was built on 2026-11-28, before the conversation model, so only the rules answered. The model understands the question (checked live on 2026-11-30: "What is the name of the tablet" and "tablet name enti?" both came back as "what is this medicine"). The rules now also know a name question: a word for "name" or "called" with a medicine word or "this" or "it", in English, Hindi, Telugu and Kannada. "What is your name?" is not one.
+- **Status:** Agreed (user, 2026-11-29: "In English, if I ask \"What is the name of the tablet\", it is not able to understand")
+- **Plain English:** "What is the name of the tablet?" matched no keyword rule, so without the model it was treated as noise. The app the user tested was built on 2026-11-28, before the conversation model, so only the rules answered. The model understands the question (checked live on 2026-11-29: "What is the name of the tablet" and "tablet name enti?" both came back as "what is this medicine"). The rules now also know a name question: a word for "name" or "called" with a medicine word or "this" or "it", in English, Hindi, Telugu and Kannada. "What is your name?" is not one.
 - **Pseudo-technical:** `NAME = rx('\\bname\\b', '\\bcalled\\b', 'naam', 'नाम', 'peru', 'perenti', 'పేరు', 'hesaru', 'ಹೆಸರು'); route(): ... before GENERAL: NAME.test(t) and (MEDICAL.test(t) or /\\b(this|it|that|idi|yeh|ye|ee|idu)\\b/.test(t) or a native word for this) -> identify/all`
 
 ## High-level architecture flow

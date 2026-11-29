@@ -1,5 +1,5 @@
 """The conversation endpoint, with Sarvam's chat replies faked. The reply shapes are the ones two live calls
-returned on 2026-11-30 (openspec/changes/conversational-agent/design.md). No live calls are made."""
+returned on 2026-11-29 (openspec/changes/conversational-agent/design.md). No live calls are made."""
 import json
 
 import httpx

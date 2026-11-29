@@ -187,6 +187,29 @@ The system SHALL keep every line of text that two copies agree on, with its lett
 - **WHEN** the label has expired and the user asks what is written
 - **THEN** the reply begins with the expired warning
 
+### Requirement: Every printed entry
+The system SHALL gather every labelled entry it can read on a label, with no fixed list of fields: each printed label with its value, such as "Batch No." AT2408, "Mfg Lic. No." M/667/2015, "Mfg Date" AUG. 2024, "Expiry Date" JUL. 2026, "M.R.P." 210.00, "Colour" or "Storage". A label and its value SHALL be paired whether they are joined by a colon, printed side by side in columns, or the value is printed below the label. Each value that is a date SHALL be parsed and tagged as the expiry, the manufacturing date or another date. Entries read the same by two copies SHALL be kept with the remembered label for the session, added to across reads, and dropped with a different strip. When the user asks about a printed detail ("What is the batch number?", "How much does it cost?", "When was it made?"), the system SHALL answer from the matching entry as printed, or say that it is not found on the label. Expiry and dosage questions keep their own rules.
+
+#### Scenario: Columns without colons
+- **WHEN** "Batch No." and "AT2408" are printed side by side
+- **THEN** the entry Batch No. = AT2408 is kept
+
+#### Scenario: Label above its value
+- **WHEN** "Expiry Date:" is printed on one line and "JUL. 2026" just below it
+- **THEN** the entry Expiry Date = JUL. 2026 is kept, tagged as the expiry
+
+#### Scenario: Asked for a printed detail
+- **WHEN** the user asks "What is the batch number?" about a strip that prints "Batch No. AT2408"
+- **THEN** the system says that the batch number is AT2408
+
+#### Scenario: Asked when it was made
+- **WHEN** the user asks "When was it made?" about a strip that prints "Mfg Date AUG. 2024"
+- **THEN** the system says the manufacturing date, August 2024, and does not call it the expiry
+
+#### Scenario: Detail not on the label
+- **WHEN** the user asks for a printed detail that no entry matches
+- **THEN** the system says it is not found on the label and guesses nothing
+
 ### Requirement: Composition and description
 The system SHALL read, agree across copies and remember with the label: the composition (the lines after "Composition" or "Each tablet contains", with their strengths), the generic or chemical name line (such as "Paracetamol Tablets IP 650 mg") and the maker. When the user asks what the medicine contains, what it is made of, or its chemical or generic name, the system SHALL answer from the printed composition, else the printed generic name, else the ingredient found on the label, and otherwise say it cannot read it. When the user asks to be told about the medicine, the system SHALL describe it in a few plain sentences: what it is and what it is for, its generic name, what it contains, who makes it, the expiry and the pack size, each only when read. These answers SHALL come from the remembered label when it is there, and SHALL follow the expired-warning rules.
 

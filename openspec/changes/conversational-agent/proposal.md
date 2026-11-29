@@ -1,7 +1,7 @@
 # Proposal: conversational-agent
 
 ## Why
-The app talks like a machine. Every reply is a fixed sentence, and anything the keyword rules do not know ("understood", "artham ayyindi", "sare", "hn", "hello", "thank you") is treated as noise: the app reads the camera and says "I couldn't hear that clearly". The user asked on 2026-11-30 for a natural, smooth, two-way conversation, with Sarvam's model understanding what is said and choosing what to do: "We cannot hard define responses and dialogues, that's the whole point we use sarvam model, it should be natural, smooth and bi-directional conversation and agent should be smart to invoke respective action based on the conversation".
+The app talks like a machine. Every reply is a fixed sentence, and anything the keyword rules do not know ("understood", "artham ayyindi", "sare", "hn", "hello", "thank you") is treated as noise: the app reads the camera and says "I couldn't hear that clearly". The user asked on 2026-11-29 for a natural, smooth, two-way conversation, with Sarvam's model understanding what is said and choosing what to do: "We cannot hard define responses and dialogues, that's the whole point we use sarvam model, it should be natural, smooth and bi-directional conversation and agent should be smart to invoke respective action based on the conversation".
 
 ## What Changes
 - Replies are casual and on point: the answer in everyday words, and short, direct questions.

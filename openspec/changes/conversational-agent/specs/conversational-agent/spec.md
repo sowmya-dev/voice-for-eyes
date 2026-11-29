@@ -25,11 +25,15 @@ When the conversation agent is available, the system SHALL send each utterance t
 - **THEN** the system asks a short question to find out which one, and runs no action
 
 ### Requirement: Actions chosen by the model
-The model SHALL act only through these actions: read the medicine (what it is, expiry, dosage, how many are left, what it contains, a description, everything printed, nutrition, warnings or safety, which medicine to take, a tablet taken, another one taken), answer the app's question (yes or no), get help (emergency or unwell), change the language, run a command (start over, back, later, continue, take a photo, open settings, next) and describe the surroundings. Each action SHALL run the same steps as the matching keyword intent, so screens, retries, memory and the safety rules behave the same whichever way an action was chosen. An action the app does not know, or with values it does not accept, SHALL be ignored and the keyword rules used.
+The model SHALL act only through these actions: read the medicine (what it is, expiry, dosage, how many are left, what it contains, a description, everything printed, nutrition, warnings or safety, which medicine to take, a tablet taken, another one taken, or any other printed detail, named in the user's words), answer the app's question (yes or no), get help (emergency or unwell), change the language, run a command (start over, back, later, continue, take a photo, open settings, next) and describe the surroundings. Each action SHALL run the same steps as the matching keyword intent, so screens, retries, memory and the safety rules behave the same whichever way an action was chosen. An action the app does not know, or with values it does not accept, SHALL be ignored and the keyword rules used.
 
 #### Scenario: Action from free speech
 - **WHEN** the user says "can you check if this one is still okay to use?"
 - **THEN** the expiry answer is given, with the expired warning first if it has expired
+
+#### Scenario: Printed detail
+- **WHEN** the user says "how much does this strip cost?"
+- **THEN** the printed-detail action is called with what was asked, and the M.R.P. printed on the strip is given
 
 #### Scenario: Command in a sentence
 - **WHEN** the user says "let's begin again from the start"

@@ -39,9 +39,14 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Pseudo-technical:** `urgent(instruction): deliver(instruction, lastLabel) ; if lastLabel not expired: label = read() ; if window(label) in {expired, week, month} and not already said: speak(warning|notice); if expired: risk check`
 
 ### 7. "Understood" answers "Do you understand the risk?"
-- **Status:** Agreed (user, 2026-11-30: "when user says \"understood, artham ayyindi, sare, hn\" agrent should acknowledge and should be able to speak normally too like a human")
+- **Status:** Agreed (user, 2026-11-29: "when user says \"understood, artham ayyindi, sare, hn\" agrent should acknowledge and should be able to speak normally too like a human")
 - **Plain English:** The most natural answer to "Do you understand the risk?" is "understood", "artham ayyindi" or "samajh gaya", but only yes words counted, so the warning was repeated to someone who had just said they understood. Words of understanding or agreement now confirm. "Hmm" and "thank you" still do not, because they do not show the warning was understood.
 - **Pseudo-technical:** `confirmsRisk(text) = isConfirm(text) || acknowledgement(text) in {'understand', 'agree'}; filler ('hmm') and chat never confirm`
+
+### 8. Every labelled date read; the expiry only from an EXP word
+- **Status:** Agreed (user, 2026-11-29: "the MFG and EXP are both clearly mentioned, AUG 2024, and JUL 2026, but it was only able to read AUG 2024 and NOT jul 2026. FIX, NOT JUST FOR THIS SPECIFIC image, but the pattern behind it", "THE OCR should be able to read multiple DATES", "GATHER AS MANY ENTIRES AS YOU CAN READ AND PRASE and save in the metadata mesh, there IS NO FIXED SET OF PARAMS ot read")
+- **Plain English:** Only a bare "EXP" right before a date counted, so "Expiry Date: JUL. 2026" gave no expiry at all, and a label printed in a column beside its date could never pair. Now every date is read with its own label. The expiry is the date whose label is an EXP word (EXP, Exp. Dt., Expiry, Expiry Date, Expires), whether the date follows it, sits beside it in a column, or is printed just below it. A date labelled Mfg, Mfd, Packed or anything else is kept under that label and never used as the expiry. A sentence that only mentions the expiry ("do not use after the expiry date") gives none. "Use before" and "Best before" are still not accepted: the prompt allows dates beside "EXP" only.
+- **Pseudo-technical:** `tokens = EXP-word | MFG-word | other label | date, in reading order; a date right after a label pairs with it; labels left without a date wait (first in, first out) for the dates of the next rows (columns); a label word followed by other words is not a label; expiry = the first date paired with an EXP word; parseExpiry(text) = that rule on one line`
 
 ## High-level architecture flow
 ```text

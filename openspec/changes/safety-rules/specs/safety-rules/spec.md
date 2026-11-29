@@ -27,7 +27,7 @@ The system SHALL NOT recommend or infer a dose.
 - **THEN** the system states only printed dosage text, if accepted, without advice of its own
 
 ### Requirement: Expiry dates need the EXP marker
-The system SHALL treat a date as an expiry date only when it is printed beside "EXP", and SHALL NOT guess dates.
+The system SHALL read every labelled date on the strip with its label, and SHALL treat a date as an expiry date only when its label is an EXP word ("EXP", "Exp. Dt.", "Expiry", "Expiry Date", "Expires") printed beside it: right after it, beside it in a column, or just above it. A date labelled as the manufacturing, packing or any other date SHALL NOT be used as the expiry, and the system SHALL NOT guess dates.
 
 #### Scenario: Unmarked date
 - **WHEN** a date on the label is not beside "EXP"
@@ -36,6 +36,18 @@ The system SHALL treat a date as an expiry date only when it is printed beside "
 #### Scenario: Manufacturing date
 - **WHEN** the label shows "MFG 01/2025" and "EXP 12/2027"
 - **THEN** the expiry is December 2027 and the MFG date is never used as the expiry date
+
+#### Scenario: Expiry Date label
+- **WHEN** the label prints "Mfg Date : AUG. 2024" and "Expiry Date : JUL. 2026"
+- **THEN** the expiry is July 2026, and August 2024 is kept as the manufacturing date
+
+#### Scenario: Labels in one column, dates in the next
+- **WHEN** "MFG." and "EXP." are printed one under the other, with "08/2024" and "07/2026" beside them
+- **THEN** the expiry is July 2026
+
+#### Scenario: Expiry mentioned in a sentence
+- **WHEN** the label says "Do not use after the expiry date" and elsewhere prints only "MFG 08/2024"
+- **THEN** no expiry date is taken
 
 ### Requirement: Expired warning
 For an expired medicine the response SHALL always begin with "Warning: this has expired. Please do not take it." Only the emergency instruction or the feeling-unwell instruction may come before it.

@@ -31,6 +31,9 @@ const en = {
   'comp.generic': 'Its generic name is {text}.',
   'comp.ingredient': 'Its active ingredient is {name}.',
   'comp.none': 'I can\'t read what it contains.',
+  'detail.value': 'The {label} is {value}.',
+  'detail.made': 'It was made in {date}.',
+  'detail.none': 'That is not found on the label.',
   'desc.generic': 'It is {text}.',
   'desc.maker': 'It is made by {text}.',
   'expiry.new_one': 'Please get a new one.',
@@ -114,6 +117,9 @@ const en = {
 };
 
 const hi = {
+  'detail.value': '{label} {value} है।',
+  'detail.made': 'यह {date} में बनी थी।',
+  'detail.none': 'यह लेबल पर नहीं मिला।',
   'warn.expired': 'चेतावनी: यह एक्सपायर हो चुकी है। कृपया इसे न लें।',
   'safety.emergency': 'अगर कोई आपके पास है, तो उनसे अभी 108 पर कॉल करने में मदद लें। 108 पर कॉल करें।',
   'dial.trying': 'मैं 108 के साथ फ़ोन डायलर खोलने की कोशिश कर रहा हूँ। कॉल दबाएँ। अगर न खुले, तो 108 कॉल बटन दबाएँ।',
@@ -225,6 +231,9 @@ const hi = {
 };
 
 const te = {
+  'detail.value': '{label} {value}.',
+  'detail.made': 'ఇది {date}లో తయారైంది.',
+  'detail.none': 'అది లేబుల్‌పై కనిపించలేదు.',
   'warn.expired': 'హెచ్చరిక: దీని గడువు ముగిసింది. దయచేసి దీన్ని వాడకండి.',
   'safety.emergency': 'మీ దగ్గర ఎవరైనా ఉంటే, ఇప్పుడే 108కి కాల్ చేయడానికి వారి సహాయం తీసుకోండి. 108కి కాల్ చేయండి.',
   'dial.trying': '108తో ఫోన్ డయలర్ తెరవడానికి ప్రయత్నిస్తున్నాను. కాల్ నొక్కండి. తెరవకపోతే, 108 కాల్ బటన్ నొక్కండి.',
@@ -336,6 +345,9 @@ const te = {
 };
 
 const kn = {
+  'detail.value': '{label} {value}.',
+  'detail.made': 'ಇದು {date}ರಲ್ಲಿ ತಯಾರಾಗಿದೆ.',
+  'detail.none': 'ಅದು ಲೇಬಲ್‌ನಲ್ಲಿ ಸಿಗಲಿಲ್ಲ.',
   'warn.expired': 'ಎಚ್ಚರಿಕೆ: ಇದರ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಇದನ್ನು ತೆಗೆದುಕೊಳ್ಳಬೇಡಿ.',
   'safety.emergency': 'ನಿಮ್ಮ ಬಳಿ ಯಾರಾದರೂ ಇದ್ದರೆ, ಈಗಲೇ 108ಕ್ಕೆ ಕರೆ ಮಾಡಲು ಅವರ ಸಹಾಯ ಪಡೆಯಿರಿ. 108ಕ್ಕೆ ಕರೆ ಮಾಡಿ.',
   'dial.trying': '108 ಜೊತೆ ಫೋನ್ ಡಯಲರ್ ತೆರೆಯಲು ಪ್ರಯತ್ನಿಸುತ್ತಿದ್ದೇನೆ. ಕರೆ ಒತ್ತಿ. ತೆರೆಯದಿದ್ದರೆ, 108 ಕರೆ ಬಟನ್ ಒತ್ತಿ.',

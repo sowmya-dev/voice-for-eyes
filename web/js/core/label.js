@@ -1,6 +1,6 @@
 // Turns OCR lines from each processed copy into fields, and accepts a field only when two copies agree.
 // OcrLine = { text, score, box: { x, y, w, h }, size? } (size: letter height, given by Cloud Vision for text in any direction)
-import { parseExpiry } from './expiry.js';
+import { entriesOf, expiryOf, manufacturedOf, entryKey, labelKey } from './entries.js';
 import { findIngredient } from './ingredients.js';
 
 const MIN_SCORE = 0.6; // shortcut: not tuned; set from real strip photos.
@@ -89,10 +89,13 @@ export function extractFields(ocrLines) {
   const rows = toRows(lines);
   const all = rows.map((r) => r.text).join('\n');
   const first = (test) => rows.find((r) => test.test(r.text.trim()))?.text.trim() ?? null;
+  const entries = entriesOf(rows); // every labelled entry printed: the metadata mesh
   return {
     name: findName(rows),
     ingredient: findIngredient(all),
-    expiry: rows.reduce((found, r) => found ?? parseExpiry(r.text), null),
+    expiry: expiryOf(entries),
+    manufactured: manufacturedOf(entries),
+    entries,
     dosage: first(/^(dosage|dose)\b/i),
     packCount: packSize(all),
     warnings: rows.filter((r) => /^(warning|caution)\b/i.test(r.text.trim())).map((r) => r.text.trim()),
@@ -111,6 +114,7 @@ const keyOf = {
   name: normalise,
   ingredient: normalise,
   expiry: (e) => `${e.year}-${e.month}-${e.day ?? ''}`,
+  manufactured: (e) => `${e.year}-${e.month}-${e.day ?? ''}`,
   dosage: normalise,
   packCount: String,
   composition: normalise,
@@ -151,6 +155,10 @@ export function agree(copies) {
     }
   }
   reading.texts = rankTexts([...seen.values()].filter((v) => v.length >= 2).map((v) => v.reduce((a, b) => (b.size > a.size ? b : a))));
+  // An entry is kept when two copies read the same label and value.
+  const read = new Map();
+  for (const copy of copies) for (const e of new Map((copy.entries ?? []).map((x) => [entryKey(x), x])).values()) read.set(entryKey(e), [...(read.get(entryKey(e)) ?? []), e]);
+  reading.entries = [...read.values()].filter((v) => v.length >= 2).map((v) => v[0]);
   reading.labelId = labelIdOf(reading.name, reading.expiry);
   return reading;
 }
@@ -167,6 +175,10 @@ export function mergeReading(known, read) {
   for (const field of Object.keys(keyOf)) merged[field] = known[field] ?? read[field];
   for (const field of ['warnings', 'nutrition']) merged[field] = read[field]?.length ? read[field] : (known[field] ?? []);
   merged.texts = rankTexts([...(known.texts ?? []), ...(read.texts ?? [])]); // both sides of the strip together
+  // The mesh grows with each read: one value per label, the first read kept.
+  const byLabel = new Map();
+  for (const e of [...(known.entries ?? []), ...(read.entries ?? [])]) if (!byLabel.has(labelKey(e.label))) byLabel.set(labelKey(e.label), e);
+  merged.entries = [...byLabel.values()];
   merged.labelId = labelIdOf(merged.name, merged.expiry);
   return merged;
 }

@@ -14,7 +14,7 @@ const TOPICS = {
   identify: ['identify', 'all'], expiry: ['identify', 'expiry'], dosage: ['dose', null], count: ['identify', 'count'],
   composition: ['identify', 'composition'], description: ['identify', 'describe'], read_all: ['identify', 'text'],
   nutrition: ['identify', 'nutrition'], warnings: ['safety', 'warnings'], which_to_take: ['safety', 'which_take'],
-  took_one: ['safety', 'took'], took_more: ['safety', 'took_more'],
+  took_one: ['safety', 'took'], took_more: ['safety', 'took_more'], detail: ['identify', 'detail'],
 };
 const COMMANDS = new Set(['start_over', 'back', 'later', 'continue', 'take_photo', 'open_settings', 'next']);
 const LANGS = new Set(['en', 'hi', 'te', 'kn']);
@@ -25,7 +25,9 @@ export function fromAction(action) {
   switch (action?.name) {
     case 'read_medicine': {
       const topic = TOPICS[args.topic];
-      return topic ? { intent: { name: topic[0], aspect: topic[1] } } : null;
+      if (!topic) return null;
+      const detail = typeof args.detail === 'string' && args.detail.trim() ? { detail: args.detail.trim() } : {};
+      return { intent: { name: topic[0], aspect: topic[1] }, ...detail };
     }
     case 'answer_question': return ['yes', 'no'].includes(args.answer) ? { answer: args.answer } : null;
     case 'get_help': return ['emergency', 'unwell'].includes(args.kind) ? { intent: { name: 'safety', aspect: args.kind } } : null;
@@ -39,7 +41,6 @@ export function fromAction(action) {
 // Numbers written in Devanagari, Telugu or Kannada digits count the same as 0-9.
 const toAscii = (text) => String(text ?? '').replace(/[०-९౦-౯೦-೯]/g, (d) => String((d.charCodeAt(0) - 6) & 0xf)); // each block starts at ...6
 export const numbers = (text) => (toAscii(text).match(/\d+/g) ?? []).map(Number).sort((a, b) => a - b);
-const sameNumbers = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
 
 // Dosage talk: amounts, dose words and "safe to take", in each language.
 const ADVICE = /\b(\d+\s*(mg|mcg|ml)|dos(e|es|age)|safe to take)\b|खुराक|डोज़|మోతాదు|డోస్|ಡೋಸ್|ಪ್ರಮಾಣ/iu;
@@ -47,11 +48,21 @@ const ADVICE = /\b(\d+\s*(mg|mcg|ml)|dos(e|es|age)|safe to take)\b|खुरा�
 // The dates a draft states, exactly as it writes them, so "February" cannot become "March".
 export const datesIn = (segments, lang) => segments.filter((s) => s.slots?.month && s.slots?.year).map((s) => formatDate(s.slots, lang));
 
-// A worded reply keeps the draft's numbers (none dropped, none added), its dates, and every safety sentence in place.
-export function keepsFacts(draft, reply, { mustSay = [], dates = [] } = {}) {
+// A worded reply keeps the draft's numbers and dates and every safety sentence in place. Any number it adds must
+// be printed in the mesh of entries read (allowed); with no mesh, none may be added.
+export function keepsFacts(draft, reply, { mustSay = [], dates = [], allowed = [] } = {}) {
   const said = String(reply ?? '').trim();
   if (!said) return false;
-  if (!sameNumbers(numbers(draft), numbers(said))) return false;
+  const have = numbers(said);
+  const need = numbers(draft);
+  const extra = [...have];
+  for (const n of need) {
+    const at = extra.indexOf(n);
+    if (at < 0) return false; // a number of the draft was dropped or changed
+    extra.splice(at, 1);
+  }
+  const printed = new Set([...need, ...allowed]);
+  if (extra.some((n) => !printed.has(n))) return false;
   if (!dates.every((d) => said.includes(d)) || !mustSay.every((s) => said.includes(s))) return false;
   if (mustSay.length && draft.startsWith(mustSay[0]) && !said.startsWith(mustSay[0])) return false;
   return !ADVICE.test(said) || ADVICE.test(draft);

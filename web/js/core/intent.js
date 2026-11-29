@@ -44,6 +44,10 @@ const IDENTIFY = rx('what(s| is| are)? (this|that|these)\\b', 'what (tablet|medi
 // Asking for the name: a word for "name" or "called" with a medicine word or "this"/"it", so "what is your name" is not one.
 const NAME = rx('\\bname\\b', '\\bcalled\\b', '\\bnaam\\b', 'नाम', '\\bperu\\b', '\\bperenti\\b', 'పేరు', '\\bhesaru\\b', 'ಹೆಸರು');
 const THIS = rx('\\b(this|it|that|idi|deeni|dini|yeh|ye|iska|iski|iske|ee|idu|idara)\\b', 'यह', 'इस', 'ఇది', 'దీని', 'ಇದು', 'ಇದರ');
+// A printed detail other than the name, expiry, dosage or contents: answered from the entries read.
+const DETAIL = rx('\\bbatch\\b', '\\blot (no|number)\\b', '\\bprice\\b', '\\bcost', '\\bm\\.?\\s?r\\.?\\s?p\\b', 'manufactur', '\\bwhen was it made\\b',
+  '\\bmade on\\b', '\\bmfg\\b', '\\bmfd\\b', 'licen[cs]e', '\\bcolou?r\\b', '\\bstorage\\b', 'how (should|do) i store', 'कीमत', 'दाम', 'बैच', 'ధర',
+  'బ్యాచ్', 'తయారీ', 'ಬೆಲೆ', 'ಬ್ಯಾಚ್', 'ತಯಾರಿಕೆ');
 const GENERAL = /^(tell me about|who is|who was|what time|what day|what is the (capital|weather|time|date)|hows the weather|how is the weather)/;
 const MEDICAL = rx('tablet', 'medicine', 'medication', '\\bpill', 'capsule', 'dos(e|age)', 'drug', '\\bmg\\b', 'dolo', 'syrup', 'injection', 'antibiotic', 'goli', 'dawa', 'दवा', 'गोली', 'మందు', 'మాత్ర', 'ಔಷಧ', 'ಮಾತ್ರೆ', ...Object.keys(INGREDIENTS));
 
@@ -65,6 +69,7 @@ export function route(text) {
   if (COMPOSITION_Q.test(t)) return make('identify', 'composition');
   if (DESCRIBE.test(t)) return make('identify', 'describe');
   if (READ_ALL.test(t)) return make('identify', 'text');
+  if (DETAIL.test(t)) return make('identify', 'detail');
   if (SCENE.test(t)) return make('scene');
   if (IDENTIFY.test(t)) return make('identify', 'all');
   if (NAME.test(t) && (MEDICAL.test(t) || THIS.test(t))) return make('identify', 'all');

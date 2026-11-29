@@ -2,7 +2,8 @@
 // transcript -> language -> command / intent -> camera and label -> safety rules -> screen + speech -> session memory.
 // All hardware and network access comes in through `ports`, so whole conversations run in tests.
 import { route, namedLanguage, isConfirm, parseCommand, likelyAspect, clean, agrees, confirmsRisk } from './intent.js';
-import { MUST_SAY, fromAction, keepsFacts, safeChat, datesIn } from './agent.js';
+import { MUST_SAY, fromAction, keepsFacts, safeChat, datesIn, numbers } from './agent.js';
+import { findEntry, labelKind } from './entries.js';
 import { detectLanguage, nextLanguage, LANGUAGES } from './language.js';
 import { renderSegments, formatDate } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
@@ -25,7 +26,10 @@ const OWN_CAMERA = ['2', '5', '5b', '5c']; // these already show the camera and 
 const seg = (id, slots = {}) => ({ id, slots });
 const complete = (label, today) => Boolean(label.name && label.expiry) || classify(label.expiry, today) === 'expired';
 const partlyRead = (label) => Boolean(label.name || label.expiry);
-const memorable = (intent) => intent.name === 'dose' || (intent.name === 'identify' && ['all', 'expiry', 'composition', 'describe'].includes(intent.aspect));
+const memorable = (intent) => intent.name === 'dose' || (intent.name === 'identify' && ['all', 'expiry', 'composition', 'describe', 'detail'].includes(intent.aspect));
+const DOSAGE_LABEL = /^\s*dos(e|age)\b/i;
+// The mesh as the model is given it: every entry read, label and value, as printed.
+const meshOf = (reading) => (reading?.entries ?? []).slice(0, 40).map((e) => `${e.label}: ${e.value}`.slice(0, 120));
 
 // A spoken brand with its strength, for example "dolo 500", that does not match the label. A year is not a strength.
 function namesAnotherMedicine(text, label) {
@@ -122,6 +126,14 @@ function composeMedicine(intent, label, today) {
     plan.segments = expiryAnswer(label, today);
   } else if (intent.aspect === 'composition') {
     plan.segments = [compositionSegment(label)];
+  } else if (intent.aspect === 'detail') {
+    // Any other printed detail, from the entries read. The expiry and the dosage keep their own rules.
+    const entry = findEntry(label.entries ?? [], intent.detail ?? '');
+    if (entry && labelKind(entry.label) === 'expiry') return composeMedicine({ name: 'identify', aspect: 'expiry' }, label, today);
+    if (entry && DOSAGE_LABEL.test(entry.label)) return composeMedicine({ name: 'dose', aspect: null }, label, today);
+    plan.segments = [!entry ? seg('detail.none')
+      : entry.kind === 'manufactured' && entry.date ? seg('detail.made', { ...entry.date })
+        : seg('detail.value', { label: entry.label, value: entry.value })];
   } else if (intent.aspect === 'describe') {
     // A few plain sentences, each only when it was read.
     const purposeKey = label.name ? purposeFor(label.ingredient) : null;
@@ -207,11 +219,13 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     const draft = renderSegments(segments, state.lang);
     if (!agentOn() || ['dose', 'safety'].includes(kind) || segments.every((s) => MUST_SAY.has(s.id) || PLAIN.has(s.id))) return draft;
     const mustSay = segments.filter((s) => MUST_SAY.has(s.id)).map((s) => renderSegments([s], state.lang));
+    const mesh = meshOf(state.label?.reading);
     const reply = await ports.agent.word({
-      lang: state.lang, text: state.heard.slice(0, 500), draft: draft.slice(0, 1500), mustSay, history: state.dialog.slice(-DIALOG_SIZE),
+      lang: state.lang, text: state.heard.slice(0, 500), draft: draft.slice(0, 1500), mustSay, mesh, history: state.dialog.slice(-DIALOG_SIZE),
     });
     if (!reply) state.agentDownTurn = state.turn;
-    return reply?.say && keepsFacts(draft, reply.say, { mustSay, dates: datesIn(segments, state.lang) }) ? reply.say : draft;
+    const allowed = numbers(mesh.join(' '));
+    return reply?.say && keepsFacts(draft, reply.say, { mustSay, dates: datesIn(segments, state.lang), allowed }) ? reply.say : draft;
   }
   const speak = async (segments, onStart) => sayText(await words(segments), onStart);
 
@@ -342,7 +356,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (namesAnotherMedicine(ctx.text, label)) return unclearStep(ctx.text, turn, intent.aspect ?? 'dose');
     const key = `${intent.name}/${intent.aspect}/${clean(ctx.text)}`;
     const hit = memorable(intent) && label.labelId ? state.memory.find((m) => m.labelId === label.labelId && m.key === key) : null;
-    const draft = hit?.plan ?? composeMedicine(intent, label, today());
+    const draft = hit?.plan ?? composeMedicine({ ...intent, detail: ctx.detail ?? ctx.text }, label, today());
     if (!hit && memorable(intent) && label.labelId) {
       state.memory.push({ labelId: label.labelId, key, plan: draft });
       if (state.memory.length > MEMORY_SIZE) state.memory.shift();
@@ -763,7 +777,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     const waitingFor = state.risk?.asked ? 'risk' : offer ? (offer === 'text' ? 'more_text' : 'offer') : state.task ? 'move_medicine' : null;
     const reply = await ports.agent.decide({
       lang: state.lang, text: said.slice(0, 500), waitingFor, ...(waitingFor === 'offer' ? { offer } : {}),
-      labelRead: Boolean(state.label), history: state.dialog.slice(-DIALOG_SIZE),
+      labelRead: Boolean(state.label), entryLabels: (state.label?.reading?.entries ?? []).slice(0, 40).map((e) => e.label.slice(0, 60)),
+      history: state.dialog.slice(-DIALOG_SIZE),
     });
     if (!reply) {
       state.agentDownTurn = state.turn; // slow or failing: this turn keeps to the rules and fixed sentences
@@ -833,7 +848,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       if (notARequest) return state.risk.asked ? repeatRisk() : askRisk(turn);
     }
 
-    const ctx = { text: decision?.text ?? said, asked: said || null, prefix: [] };
+    const ctx = { text: decision?.text ?? said, asked: said || null, prefix: [], ...(decision?.detail ? { detail: decision.detail } : {}) };
     if (state.offer) {
       const { aspect, friendly, start } = state.offer;
       state.offer = null;

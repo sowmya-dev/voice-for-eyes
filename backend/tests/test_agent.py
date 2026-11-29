@@ -112,6 +112,29 @@ def test_on_point(monkeypatch):
     assert "Talk casually" in decide_system
 
 
+def test_printed_detail_action(monkeypatch):
+    sarvam(monkeypatch, {"content": None, "tool_calls": [{"id": "c", "type": "function", "function": {
+        "name": "read_medicine", "arguments": "{\"topic\":\"detail\",\"detail\":\"batch number\"}"}}]})
+    assert decide("batch number enti?") == {"action": {"name": "read_medicine", "args": {"topic": "detail", "detail": "batch number"}}}
+    assert main.valid_action("read_medicine", {"topic": "expiry"}) == {"name": "read_medicine", "args": {"topic": "expiry"}}, "detail is optional"
+    assert main.valid_action("read_medicine", {"topic": "detail", "detail": 5}) is None
+    schema = next(t["function"]["parameters"] for t in main.tool_schemas() if t["function"]["name"] == "read_medicine")
+    assert "detail" in schema["properties"] and schema["required"] == ["topic"]
+
+
+def test_mesh_when_wording_labels_only_when_deciding(monkeypatch):
+    asked = sarvam(monkeypatch, {"content": "The batch is AT2408.", "tool_calls": None})
+    client.post("/api/agent", json={"mode": "word", "lang": "en", "draft": "That is not found on the label.",
+                                    "mesh": ["Batch No.: AT2408", "MRP: 210.00"]})
+    decide("what is printed", labelRead=True, entryLabels=["Batch No.", "MRP"])
+    word_ask, decide_situation = asked[0][0][-1]["content"], asked[1][0][1]["content"]
+    assert "Printed on the strip" in word_ask and "Batch No.: AT2408" in word_ask and "MRP: 210.00" in word_ask
+    assert "Batch No.; MRP" in decide_situation and "AT2408" not in json.dumps(asked[1][0])
+    too_many = {"mode": "word", "lang": "en", "draft": "x", "mesh": ["a: 1"] * 41}
+    assert client.post("/api/agent", json=too_many).status_code == 422
+    assert client.post("/api/agent", json={"mode": "word", "lang": "en", "draft": "x", "mesh": ["a" * 121]}).status_code == 422
+
+
 def test_history_is_limited(monkeypatch):
     sarvam(monkeypatch, TALK_REPLY)
     many = [{"role": "user", "text": "hi"}] * 13

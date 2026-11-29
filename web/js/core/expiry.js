@@ -1,32 +1,10 @@
 // Expiry parsing and date windows. Dates are { year, month, day|null }.
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-// Only "EXP" marks an expiry, and the date must follow it directly. "EXPIRY DATE" and "USE BEFORE" are an open decision.
-const MARKER = /(?<![A-Z])EXP(?:\s*\.)?(?:\s*(?:DATE|DT))?[\s.:\-]*/g;
-const DMY = /^(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})(?!\d)/;
-const MY = /^(\d{1,2})\s*[/.\-]\s*(\d{4}|\d{2})(?!\d|\s*[/.\-]\s*\d)/;
-const NAMED = /^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*[\s.\-/']*(\d{4}|\d{2})(?!\d)/;
+import { entriesOf, expiryOf } from './entries.js';
 
 const lastDay = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
-function valid(year, month, day) {
-  const y = year < 100 ? 2000 + year : year;
-  if (month < 1 || month > 12) return null;
-  if (day !== null && (day < 1 || day > lastDay(y, month))) return null;
-  return { year: y, month, day };
-}
-
-export function parseExpiry(text) {
-  const upper = String(text).toUpperCase();
-  for (const marker of upper.matchAll(MARKER)) {
-    const rest = upper.slice(marker.index + marker[0].length);
-    let m;
-    if ((m = rest.match(DMY))) return valid(+m[3], +m[2], +m[1]);
-    if ((m = rest.match(MY))) return valid(+m[2], +m[1], null);
-    if ((m = rest.match(NAMED))) return valid(+m[2], MONTHS.indexOf(m[1]) + 1, null);
-  }
-  return null;
-}
+// The expiry printed in one line of text: a date whose label is an EXP word (safety-rules decision 8).
+export const parseExpiry = (text) => expiryOf(entriesOf([{ items: [{ text: String(text) }] }]));
 
 const utc = (d) => Date.UTC(d.year, d.month - 1, d.day);
 

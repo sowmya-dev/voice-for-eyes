@@ -206,6 +206,35 @@ test('Name unreadable: the name is said as unreadable, and the expiry is not cal
   assert.doesNotMatch(t.text(), /expiry date is not found/);
 });
 
+// ---------- printed details and the mesh ----------
+const priced = () => reading({ entries: [{ label: 'Batch No.', value: 'AT2408', kind: 'text' }, { label: 'M.R.P.', value: '210.00', kind: 'text' }] });
+
+test('Printed detail: "how much does this strip cost?" calls the detail action and gives the printed M.R.P.', async () => {
+  const say = 'how much does this strip cost?';
+  const t = setup({ readings: [priced()], agent: model({ [say]: act('read_medicine', { topic: 'detail', detail: 'price' }) }) });
+  await t.hear(say);
+  assert.equal(t.said[0].text, 'The M.R.P. is 210.00.');
+  assert.deepEqual(fromAction(act('read_medicine', { topic: 'detail', detail: 'price' }).action), { intent: { name: 'identify', aspect: 'detail' }, detail: 'price' });
+});
+
+test('Answer from the mesh: the model may say a printed value the draft missed, but no number that is not printed', async () => {
+  const ask = 'what does the strip charge';
+  for (const [reply, spoken] of [['It costs 210.00, as printed.', 'It costs 210.00, as printed.'], ['It costs 300.', 'That is not found on the label.']]) {
+    const t = setup({ readings: [priced()], agent: model({ [ask]: act('read_medicine', { topic: 'detail', detail: 'charge' }) }, async (r) => {
+      assert.ok(r.mesh.includes('M.R.P.: 210.00'));
+      return { say: reply };
+    }) });
+    await t.hear(ask);
+    assert.equal(t.said[0].text, spoken, reply);
+  }
+});
+
+test('without the model, price and batch questions are answered from the entries', async () => {
+  const t = setup({ readings: [priced()] });
+  await t.hear('how much does it cost');
+  assert.equal(t.said[0].text, 'The M.R.P. is 210.00.');
+});
+
 // ---------- asking for the name ----------
 test('Asked for the name, with the model: told what the medicine is after an expiry question', async () => {
   const t = setup({ agent: model({ 'When does it expire?': act('read_medicine', { topic: 'expiry' }), 'What is the name of the tablet?': act('read_medicine', { topic: 'identify' }) }) });
@@ -291,13 +320,17 @@ test('Missed by the keywords: the model\'s get help gives the help instruction',
 });
 
 // ---------- what goes to Sarvam ----------
-test('No picture and no label fields: only the agreed fields are sent', async () => {
-  const t = setup({ agent: model({ 'What is this tablet?': act('read_medicine', { topic: 'identify' }), 'is it okay': talk('Sure, ask me anything.') }) });
+test('No picture and no label fields: to understand, only the entry labels are sent, never their values', async () => {
+  const entries = [{ label: 'Batch No.', value: 'AT2408', kind: 'text' }, { label: 'Expiry Date', value: 'JUL. 2026', kind: 'expiry', date: { year: 2026, month: 7, day: null } }];
+  const t = setup({ readings: [reading({ entries })], agent: model({ 'What is this tablet?': act('read_medicine', { topic: 'identify' }), 'is it okay': talk('Sure, ask me anything.') }) });
   await t.hear('What is this tablet?');
   await t.hear('is it okay');
   const second = decides(t)[1];
-  assert.deepEqual(Object.keys(second).sort(), ['history', 'labelRead', 'lang', 'mode', 'text', 'waitingFor']);
+  assert.deepEqual(Object.keys(second).sort(), ['entryLabels', 'history', 'labelRead', 'lang', 'mode', 'text', 'waitingFor']);
   assert.equal(second.labelRead, true);
+  assert.deepEqual(second.entryLabels, ['Batch No.', 'Expiry Date']);
+  assert.doesNotMatch(JSON.stringify({ ...second, history: [] }), /AT2408|2026/, 'no values');
+  assert.ok(worded(t).every((r) => r.mesh.includes('Batch No.: AT2408')), 'when wording, the mesh is given');
   for (const request of t.agentRequests) {
     const keys = Object.keys(request);
     assert.ok(!keys.some((k) => /image|jpeg|frame|reading|label$/i.test(k)), keys.join());

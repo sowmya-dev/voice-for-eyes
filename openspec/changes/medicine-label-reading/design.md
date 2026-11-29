@@ -5,6 +5,8 @@ Turns a trusted LabelReading and an Intent into a spoken answer. Depends on labe
 
 **As built (2026-11-28):** Intent names stay the eight in the spec; count, expiry and nutrition are an `aspect` of identify. A printed pack quantity is spoken as printed, never as the number left. With no strip model, a count question says it cannot count. Replies were first spoken only by the browser, which was silent for Telugu and Kannada on this laptop; decision 4 replaces that. Food labels read nutrition rows only; identifying a food pack without an "EXP" date goes to the unreadable steps. Two strips are not handled.
 
+**As built (2026-11-29, the mesh):** `web/js/core/entries.js` pairs labels and values and tags dates; `extractFields` and `agree` in `web/js/core/label.js` keep entries two copies agree on and take the expiry and manufacturing date from them; answers to printed-detail questions come from `findEntry`. Tested on the Cloud Vision lines of the user's Azithral photo (`web/test/fixtures/azithral-ocr.json`): expiry July 2026, Mfg August 2024, Batch No. AT2408, MRP 210.00, Colour, licence number. Live, the model turned "is strip ka price kitna hai?" into the detail action with the printed label "MR.P". Told to prefer a printed line over a "not found" draft, it still repeated the draft, so the label is now picked when deciding, not when wording. Not handled: a label and value with no colon inside one OCR line ("B.No. AT12"); "Use before" and "Best before" dates.
+
 **As built (2026-11-29):** The count is offered only when it is already remembered (decision 8). A silent count that is still running when the answer ends is waited for, and nothing is offered if the user has moved on by then.
 
 ## Design decisions

@@ -39,6 +39,11 @@ Checked on 2026-11-30 with two live calls (no other calls were made): `POST http
 - **Plain English:** Emergency and unwell words are checked before anything is sent, and help is spoken at once. If the model is off, slow (no reply in 4 seconds), failing, or its reply fails the check, that utterance is handled exactly as before this change, and the next one tries the model again.
 - **Pseudo-technical:** `hear: command? -> command; urgent(route(text))? -> answer; decision = agentOn ? await decide(...) (timeout 4 s, error -> null) : null; intent = fromDecision(decision) ?? route(text)`
 
+### 7. Plain replies, no small talk around them
+- **Status:** Agreed (user, 2026-11-30: "keep the agent more human like, there is no small talk before and after every reply")
+- **Plain English:** On 2026-11-30 the wording prompt asked for "a short warm touch", so answers came wrapped in "Good news, ..." and replies ended with offers of more help. A person does not do that every time. The model is now told to answer plainly and directly, with no greeting, "good news" or "let me know if you need anything else" around an answer, and a warm word only where it means something (the medicine has expired, the user said thanks). Acknowledgements are short ("Okay.", "సరే."), and so are the fallback sentences: "Okay." for an acknowledgement or a declined offer.
+- **Pseudo-technical:** `WORD_PROMPT: "Say it plainly and directly ... no small talk before or after it"; DECIDE_PROMPT: "acknowledge in a word or two; do not end replies with an offer of more help"; templates: ack = offer.declined = "Okay." (and per language)`
+
 ## High-level architecture flow
 ```text
 speech -> transcript -> command? -> emergency words? -> help at once

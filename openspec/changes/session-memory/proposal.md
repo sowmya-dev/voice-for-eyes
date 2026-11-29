@@ -4,6 +4,7 @@
 Follow-ups and repeated questions need the current session's context, without keeping it.
 
 ## What Changes
+- A different name, expiry or count is a different strip: nothing about the earlier strip is carried over, and the app says it is a different strip.
 - RAM-only memory of the last label and a question-answer queue.
 - Replay of answers to repeated questions about the same label.
 - One remembered label, gathered across reads and kept until "start over", from which every later question about the strip is answered.

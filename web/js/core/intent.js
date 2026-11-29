@@ -41,6 +41,9 @@ const SCENE = rx('around me', 'surrounding', 'describe (the |this )?(room|scene|
 const IDENTIFY = rx('what(s| is| are)? (this|that|these)\\b', 'what (tablet|medicine|pill|capsule|food|strip)', 'what am i holding', 'which (tablet|medicine|pill|one is this)', 'identify', 
   '\\b(yeh|ye) (kya|kaunsi|konsi|kaun)', '(kaunsi|konsi|kaun si) (tablet|goli|dawa|medicine)', '(यह|ये) .*(क्या|कौन)', '(यह|ये) (क्या|कौन)', 'कौन सी (गोली|दवा|टैबलेट)', 'लेबल पढ',
   '(ఇది|ఈ) (.* )?(ఏ|ఏమిటి|ఎంటి|ఏంటి)', 'ఏ (మాత్ర|మందు|టాబ్లెట్)', '\\bidi (emi|enti|ey|ye)\\b', '(ಇದು|ಈ) (.* )?(ಯಾವ|ಏನು)', 'ಯಾವ (ಮಾತ್ರೆ|ಔಷಧಿ)', '\\bidu (yaava|yava|enu)\\b');
+// Asking for the name: a word for "name" or "called" with a medicine word or "this"/"it", so "what is your name" is not one.
+const NAME = rx('\\bname\\b', '\\bcalled\\b', '\\bnaam\\b', 'नाम', '\\bperu\\b', '\\bperenti\\b', 'పేరు', '\\bhesaru\\b', 'ಹೆಸರು');
+const THIS = rx('\\b(this|it|that|idi|deeni|dini|yeh|ye|iska|iski|iske|ee|idu|idara)\\b', 'यह', 'इस', 'ఇది', 'దీని', 'ಇದು', 'ಇದರ');
 const GENERAL = /^(tell me about|who is|who was|what time|what day|what is the (capital|weather|time|date)|hows the weather|how is the weather)/;
 const MEDICAL = rx('tablet', 'medicine', 'medication', '\\bpill', 'capsule', 'dos(e|age)', 'drug', '\\bmg\\b', 'dolo', 'syrup', 'injection', 'antibiotic', 'goli', 'dawa', 'दवा', 'गोली', 'మందు', 'మాత్ర', 'ಔಷಧ', 'ಮಾತ್ರೆ', ...Object.keys(INGREDIENTS));
 
@@ -64,6 +67,7 @@ export function route(text) {
   if (READ_ALL.test(t)) return make('identify', 'text');
   if (SCENE.test(t)) return make('scene');
   if (IDENTIFY.test(t)) return make('identify', 'all');
+  if (NAME.test(t) && (MEDICAL.test(t) || THIS.test(t))) return make('identify', 'all');
   if (GENERAL.test(t) && !MEDICAL.test(t)) return make('general');
   if (namedLanguage(t)) return make('language');
   if (acknowledgement(t)) return make('acknowledge');

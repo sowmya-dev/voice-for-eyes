@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, reading, expired, noExpiry } from './helpers.js';
 import { keepsFacts, safeChat, numbers, fromAction } from '../js/core/agent.js';
+import { route } from '../js/core/intent.js';
 
 const act = (name, args) => ({ action: { name, args } });
 const talk = (say) => ({ say });
@@ -203,6 +204,27 @@ test('Name unreadable: the name is said as unreadable, and the expiry is not cal
   await t.hear('What is this tablet?');
   assert.match(t.text(), /I can't read the name\./);
   assert.doesNotMatch(t.text(), /expiry date is not found/);
+});
+
+// ---------- asking for the name ----------
+test('Asked for the name, with the model: told what the medicine is after an expiry question', async () => {
+  const t = setup({ agent: model({ 'When does it expire?': act('read_medicine', { topic: 'expiry' }), 'What is the name of the tablet?': act('read_medicine', { topic: 'identify' }) }) });
+  await t.hear('When does it expire?');
+  t.clear();
+  await t.hear('What is the name of the tablet?');
+  assert.match(t.said[0].text, /^This is Dolo 650/);
+});
+
+test('Asked for the name, without the model: the keyword rules route it to identify, in each language', async () => {
+  for (const said of ['What is the name of the tablet?', 'tablet ka naam kya hai', 'इस गोली का नाम क्या है', 'tablet peru enti', 'ee maatra peru enti', 'ಈ ಮಾತ್ರೆಯ ಹೆಸರು ಏನು', 'what is it called']) {
+    assert.deepEqual(route(said), { name: 'identify', aspect: 'all' }, said);
+  }
+  for (const said of ['what is your name', 'my name is Ravi', 'what is the name of the capital of France']) assert.notEqual(route(said).name, 'identify', said);
+  const t = setup();
+  await t.hear('When does it expire?');
+  t.clear();
+  await t.hear('What is the name of the tablet?');
+  assert.match(t.said[0].text, /^This is Dolo 650/);
 });
 
 // ---------- checked before it is spoken ----------

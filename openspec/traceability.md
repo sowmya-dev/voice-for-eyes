@@ -175,5 +175,6 @@ Decision on 2026-11-28, not in the problem statement.
 | Screens, tokens, navigation and voice commands from the VoAI design export (docs/design/voai/) | ui-screens: all requirements |
 | Flip and photo screens are steps within the 3 attempts (export said no limit) | ui-screens: Retry screens within 3 attempts; failure-recovery: Retry limit for an unreadable label |
 | Cut-off expiry: say so and ask someone to check, no retries (replaces the prompt's blur steps for this case) | failure-recovery: Cut strip |
+| A 5-second "Key not set to perform {operation}" banner from the top whenever a step runs without its key; one combined banner; screen readers announce it, the app's voice does not (user, 2026-11-30) | missing-key-banner: Key status, Missing key banner |
 
 Reading prescriptions is out of scope for now and may be developed later.

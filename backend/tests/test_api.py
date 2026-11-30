@@ -23,7 +23,8 @@ def no_keys(monkeypatch):
 
 
 def test_starts_without_keys_and_says_what_is_missing():
-    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
+    assert client.get("/api/status").json() == {"voice": False, "cloud": False, "visionFallback": False, "textReader": "device", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"},
+                                                "keys": {"roboflow": False, "google": False, "sarvam": False, "openrouter": False}}
     assert client.post("/api/ocr", json={"images": ["aGk="]}).json() == {"error": "off"}
     assert client.get("/api/cloud/status").json() == {"keyConfigured": False}
     assert client.post("/api/cloud", json={"task": "general", "lang": "en", "text": "who is Gandhi"}).json() == {"error": "key_not_set"}
@@ -36,7 +37,8 @@ def test_keys_never_appear_in_responses(monkeypatch):
     monkeypatch.setenv("ROBOFLOW_MODEL_ID", "secret-workspace/secret-model")  # a model id names its workspace
     body = client.get("/api/status").text + client.get("/api/cloud/status").text
     assert "secret" not in body
-    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
+    assert client.get("/api/status").json() == {"voice": True, "cloud": True, "visionFallback": True, "textReader": "google", "agent": True, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"},
+                                                "keys": {"roboflow": True, "google": True, "sarvam": True, "openrouter": True}}
 
 
 def test_fallback_needs_a_model_id_so_no_photo_leaves_by_default(monkeypatch):
@@ -391,7 +393,8 @@ def test_engines_shown_keys_hidden(monkeypatch):
     ocr_with(monkeypatch, [VISION])
     models(monkeypatch, {"a/1": []}, "a/1")
     reply = client.get("/api/status")
-    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"}}
+    assert reply.json() == {"voice": False, "cloud": False, "visionFallback": True, "textReader": "google", "agent": False, "health": {"roboflow": "unchecked", "google": "unchecked", "sarvam": "unchecked"},
+                            "keys": {"roboflow": True, "google": True, "sarvam": False, "openrouter": False}}
     assert "secret-vision-key" not in reply.text
 
 

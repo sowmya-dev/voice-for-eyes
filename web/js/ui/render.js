@@ -1,6 +1,8 @@
 // Draws the screens from the design export. It reads only the View (see core/contract.js) and the app's
 // device status. Text from the camera, the user or the cloud is always inserted as text, never as HTML.
 import { render as sentence } from '../core/templates.js';
+import { bannerText } from '../core/keybanner.js';
+import { LANGUAGES } from '../core/language.js';
 
 const PATHS = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -254,7 +256,17 @@ export function createRenderer({ onAction }) {
     const announce = $('announce');
     announce.setAttribute('aria-live', view.tone === 'warn' || view.tone === 'emergency' ? 'assertive' : 'polite');
     if (announce.textContent !== view.spoken) announce.textContent = view.spoken;
+    keyBanner(view, ui, t);
     if (focused) document.querySelector(`[data-key="${focused}"]`)?.focus();
+  }
+
+  // The banner keeps its text while it slides away; the status line empties, so a later banner is announced again.
+  function keyBanner(view, ui, t) {
+    const text = ui.banner ? bannerText(ui.banner, t, LANGUAGES[view.lang].bcp47) : '';
+    const banner = $('keyBanner');
+    banner.classList.toggle('shown', Boolean(text));
+    if (text) banner.textContent = text;
+    if ($('keyStatus').textContent !== text) $('keyStatus').textContent = text;
   }
 
   return { draw };

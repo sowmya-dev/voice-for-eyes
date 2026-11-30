@@ -1,0 +1,50 @@
+"""Settings, logging and the adapter shape every module shares."""
+import json
+import logging
+import os
+from typing import Awaitable, Callable, NamedTuple
+
+# Every flow is logged to stdout, the Docker log, with its text: what was heard, label text, replies
+# (platform-and-privacy decision 13). Images and audio appear only as their size; keys never appear.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("voai")
+
+
+MAX_IMAGE_CHARS = 4_000_000
+LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "te": "Telugu", "kn": "Kannada"}
+
+
+def env(name: str, default: str = "") -> str:
+    return os.environ.get(name, "").strip() or default
+
+
+# ---------- swappable vision engines ----------
+class Engine(NamedTuple):
+    """One adapter: why it cannot run now (None when it can), and the call itself."""
+    problem: Callable[[], str | None]
+    run: Callable[..., Awaitable]
+
+
+warned: set = set()
+
+
+def pick(setting: str, registry: dict, off: str, default: str) -> str:
+    """The engine named in a setting, or the default when the name is unknown (logged once)."""
+    name = env(setting).lower() or default
+    if name != off and name not in registry:
+        if (setting, name) not in warned:
+            warned.add((setting, name))
+            log.warning("%s=%s is not one of %s; using %s", setting, name, sorted([*registry, off]), default)
+        name = default
+    return name
+
+
+def flow(name: str, **fields) -> None:
+    """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds."""
+    log.info("flow=%s %s", name, json.dumps(fields, ensure_ascii=False, default=str))
+
+
+def size_of(base64_text: str | None) -> int:
+    """Bytes in a base64 image or audio, which is logged instead of the data itself."""
+    return len(base64_text) * 3 // 4 if base64_text else 0

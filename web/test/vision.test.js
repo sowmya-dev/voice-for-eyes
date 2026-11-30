@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rotateCopy, unrotate, readOriented, reliableCount, countFrames } from '../js/io/vision.js';
+
+const line = (text, y, h = 30, x = 100, score = 0.95) => ({ text, score, box: { x, y, w: text.length * h * 0.5, h } });
+const LABEL = [line('DOLO 650', 40, 60), line('Paracetamol Tablets IP', 120), line('EXP 12/2027', 200)];
+const NOISE = [line('|l', 50, 20, 100, 0.6)];
+const copies = [{ kind: 'averaged' }, { kind: 'enhanced' }, { kind: 'binarised' }];
+
+// A fake OCR that sees the label only at one quarter turn, and records every read.
+function ocrAt(goodTurn) {
+  const calls = [];
+  const read = async (copy, turn) => {
+    calls.push([copy.kind, turn]);
+    return turn === goodTurn ? LABEL : NOISE;
+  };
+  return { read, calls };
+}
+
+test('rotateCopy turns pixels clockwise and unrotate maps points back', () => {
+  const width = 4;
+  const height = 3;
+  const data = new Uint8ClampedArray(width * height * 4);
+  data.set([255, 0, 0, 255], (1 * width + 3) * 4); // marked pixel at x=3, y=1
+  for (const turn of [1, 2, 3]) {
+    const turned = rotateCopy({ kind: 'enhanced', scale: 2, width, height, data }, turn);
+    assert.equal(turned.scale, 2);
+    assert.deepEqual([turned.width, turned.height], turn % 2 ? [height, width] : [width, height]);
+    const at = turned.data.findIndex((v, i) => i % 4 === 0 && v === 255) / 4;
+    const p = unrotate({ x: (at % turned.width) + 0.5, y: Math.floor(at / turned.width) + 0.5 }, turn, width, height);
+    assert.deepEqual([p.x, p.y], [3.5, 1.5], `turn ${turn}`);
+  }
+});
+
+test('Upright strip: no turned copy is read', async () => {
+  const ocr = ocrAt(0);
+  const { reading } = await readOriented(copies, ocr.read);
+  assert.equal(reading.name, 'DOLO 650');
+  assert.ok(reading.expiry);
+  assert.ok(ocr.calls.every(([, turn]) => turn === 0), JSON.stringify(ocr.calls));
+});
+
+test('Upside-down strip: the half turn is found and confirmed by a second copy', async () => {
+  const ocr = ocrAt(2);
+  const { reading, lines } = await readOriented(copies, ocr.read);
+  assert.equal(reading.name, 'DOLO 650');
+  assert.deepEqual(reading.expiry, { year: 2027, month: 12, day: null });
+  assert.equal(reading.labelId, 'DOLO650|2027-12');
+  assert.equal(lines.length, 5, 'three upright copies plus the two at the half turn');
+  for (const kind of ['averaged', 'enhanced']) assert.ok(ocr.calls.some(([k, t]) => k === kind && t === 2), kind);
+});
+
+test('Sideways strip: a quarter turn either way is found', async () => {
+  for (const turn of [1, 3]) {
+    const { reading } = await readOriented(copies, ocrAt(turn).read);
+    assert.equal(reading.name, 'DOLO 650', `turn ${turn}`);
+  }
+});
+
+test('Vertical name, horizontal expiry: each field is read at its own turn', async () => {
+  const [name, , expiry] = LABEL;
+  // Upright, only the expiry reads; the name runs along the strip and reads after a quarter turn.
+  const read = async (copy, turn) => (turn === 0 ? [expiry] : turn === 1 ? [name] : NOISE);
+  const { reading } = await readOriented(copies, read);
+  assert.equal(reading.name, 'DOLO 650');
+  assert.deepEqual(reading.expiry, { year: 2027, month: 12, day: null });
+  assert.equal(reading.labelId, 'DOLO650|2027-12');
+});
+
+test('A name seen at one turn by only one copy is not accepted', async () => {
+  const [name, , expiry] = LABEL;
+  const read = async (copy, turn) => (turn === 0 ? [expiry] : turn === 1 && copy.kind === 'averaged' ? [name] : NOISE);
+  assert.equal((await readOriented(copies, read)).reading.name, null);
+});
+
+test('Nothing readable at any turn keeps the upright reading', async () => {
+  const ocr = ocrAt(-1);
+  const { reading } = await readOriented(copies, ocr.read);
+  assert.equal(reading.name, null);
+  assert.equal(ocr.calls.filter(([, t]) => t !== 0).length, 3, 'only the averaged copy is tried at each turn');
+});
+
+const strip = { x: 100, y: 100, w: 400, h: 200 };
+const size = { width: 1280, height: 720 };
+const box = { x: 0, y: 0, w: 1, h: 1 };
+
+test('Full pockets found: the number of full pockets is the count', () => {
+  assert.equal(reliableCount({ strip, full: [box, box, box], empty: [box] }, 1, size), 3);
+});
+
+test('Strip not fully visible: a strip that reaches the edge of the frame gives no count', () => {
+  const full = [box, box, box];
+  for (const cut of [{ ...strip, x: 5 }, { ...strip, y: 5 }, { ...strip, x: 880 }, { ...strip, y: 510 }]) {
+    assert.equal(reliableCount({ strip: cut, full, empty: [] }, 1, size), null, JSON.stringify(cut));
+  }
+  assert.equal(reliableCount({ strip: { x: 16, y: 16, w: 1248, h: 688 }, full, empty: [] }, 1, size), 3, 'just inside the margin');
+  // Boxes come back in pixels of the picture that was sent; the margin is measured on the camera frame.
+  assert.equal(reliableCount({ strip: { x: 10, y: 10, w: 200, h: 100 }, full, empty: [] }, 0.5, size), 3, '10 px in a half-size picture is 20 px in the frame');
+  assert.equal(reliableCount({ strip: { x: 50, y: 50, w: 586, h: 100 }, full, empty: [] }, 0.5, size), null, '636 of 640 px wide is the edge of the frame');
+});
+
+test('Model without a full-pocket class: no count is accepted', () => {
+  assert.equal(reliableCount({ strip, full: [], empty: [box, box] }, 1, size), null);
+});
+
+// Colour frames tagged by index; the fake model answers per frame.
+const colourFrames = [0, 1, 2].map((i) => ({ i, width: 1280, height: 720, data: new Uint8ClampedArray(4) }));
+const pockets = (n) => ({ strip, full: Array(n).fill(box), empty: [] });
+
+test('Counted from colour frames: the two sharpest original frames are sent and agree', async () => {
+  const sent = [];
+  const { count } = await countFrames(colourFrames, [2, 0, 1], async (f) => { sent.push(f); return pockets(4); });
+  assert.equal(count, 4);
+  assert.deepEqual(sent.map((f) => f.i), [2, 0]);
+  assert.ok(sent.every((f) => f.data instanceof Uint8ClampedArray && f.width === 1280), 'original-size colour frames');
+});
+
+test('Frames disagree: no count is accepted', async () => {
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => pockets(f.i ? 5 : 4))).count, null);
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => null), { count: null, empty: null, strips: 0 });
+});
+
+// A model with only used-cell detections (no strip, no full pockets): empty pockets must agree too.
+const used = (n) => ({ strip: null, full: [], empty: Array(n).fill(box) });
+
+test('Empty pockets agree: reported with no full-pocket count', async () => {
+  for (const n of [1, 3, 9]) assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => used(n)), { count: null, empty: n, strips: 0 });
+});
+
+test('Empty pockets disagree, or none seen: nothing reported', async () => {
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => used(f.i ? 2 : 3))).empty, null);
+  assert.equal((await countFrames(colourFrames, [0, 1], async () => used(0))).empty, null, 'no empty pocket may mean no strip in view');
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => (f.i ? null : used(2)))).empty, null);
+  assert.deepEqual(await countFrames(colourFrames, [0], async () => used(2)), { count: null, empty: null, strips: 0 }, 'two frames are needed');
+});
+
+test('No outline, no count: pills pointed at with no strip outline are not a count', () => {
+  assert.equal(reliableCount({ strip: null, full: Array(7).fill(box), empty: [] }, 1, size), null);
+});
+
+test('the number of strips a detector outlined is passed on', async () => {
+  const several = { strip: null, full: [], empty: [], strips: 2 };
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => several), { count: null, empty: null, strips: 2 });
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => (f.i ? several : pockets(4)))).strips, 2, 'either frame seeing two is enough');
+  assert.equal((await countFrames(colourFrames, [0, 1], async () => pockets(4))).strips, 0, 'a detector that outlines no strips reports none');
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => ({ ...pockets(4), strips: 1 })), { count: 4, empty: null, strips: 1 });
+});
+
+// A pill_present / no model: the server sends its count, with no strip outline (decision 22).
+const marked = (pills, empties) => ({ strip: null, full: Array(pills).fill(box), empty: Array(empties).fill(box), count: pills });
+
+test('Pockets with and without a pill: the pill_present pockets are the count, with no strip outline', async () => {
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => marked(6, 4)), { count: 6, empty: 4, strips: 0 });
+  assert.equal((await countFrames(colourFrames, [0, 1], async (f) => marked(f.i ? 6 : 5, 4))).count, null, 'the frames must still agree');
+});
+
+test('Only empty pockets: 0 is the count', async () => {
+  assert.equal((await countFrames(colourFrames, [0, 1], async () => marked(0, 4))).count, 0);
+});

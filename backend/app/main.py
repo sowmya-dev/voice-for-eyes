@@ -45,7 +45,9 @@ def status():
     detector = pocket_detector()
     return {"voice": bool(env("SARVAM_API_KEY")) and not health.is_down("sarvam"), "cloud": bool(env("OPENROUTER_API_KEY")),
             "visionFallback": detector != "none" and POCKET_DETECTORS[detector].problem() is None, "textReader": text_reader(),
-            "agent": conversation() == "sarvam", "health": health.states()}
+            "agent": conversation() == "sarvam", "health": health.states(),
+            # Whether each key is set, never its value: the browser names a step that runs without its key.
+            "keys": {service: bool(env(name)) for service, name in {**health.KEYS, "openrouter": "OPENROUTER_API_KEY"}.items()}}
 
 
 @app.get("/api/cloud/status")

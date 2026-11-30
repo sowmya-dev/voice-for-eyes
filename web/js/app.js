@@ -1,6 +1,7 @@
 // Wires the camera, microphone, speech and screens to the assistant.
 // Only settings are stored. Labels, questions and answers stay in memory and go when the page closes.
 import { createAssistant } from './core/assistant.js';
+import { createKeyBanner } from './core/keybanner.js';
 import { blankView } from './core/contract.js';
 import { isEcho } from './core/echo.js';
 import { LANGUAGES } from './core/language.js';
@@ -38,10 +39,10 @@ const saveSettings = () => {
 };
 
 const strings = await fetch('/strings.json').then((r) => r.json());
-let status = { voice: false, cloud: false, visionFallback: false, textReader: 'device', reachable: false };
+let status = { voice: false, cloud: false, visionFallback: false, textReader: 'device', keys: {}, reachable: false };
 let view = blankView('en');
 const flags = { camera: null, mic: null, voice: null, ocr: 'loading', noVoice: false, needsTap: false, reading: false };
-const ui = { settings, panel: 'answer', muted: false, torchOn: false, partial: '', keyNotSet: false, notices: [], cameraState: 'off' };
+const ui = { settings, panel: 'answer', muted: false, torchOn: false, partial: '', keyNotSet: false, notices: [], cameraState: 'off', banner: null };
 
 // Operation log: kept on the device and sent every 2 s to the app server, which writes it to the Docker log.
 // It may hold what was heard, label text and replies; never audio or images.
@@ -50,6 +51,27 @@ setInterval(flushLog, 2000);
 window.addEventListener('pagehide', () => flushLog(true));
 
 const renderer = createRenderer({ onAction });
+
+// A step run without its key joins the banner; the step itself goes on as before. A fault in the banner
+// is logged and never reaches the conversation.
+const keyBanner = createKeyBanner({
+  keys: () => status.keys,
+  timer: (ms, fn) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
+  },
+  onChange: (operations) => {
+    ui.banner = operations;
+    redraw();
+  },
+});
+const stepUsed = (operation) => {
+  try {
+    keyBanner(operation);
+  } catch (error) {
+    console.error(error);
+  }
+};
 
 function redraw() {
   ui.notices = [
@@ -171,6 +193,7 @@ const ports = {
   cloudState: () => ({ enabled: settings.cloudHelp, keyConfigured: status.cloud, online: navigator.onLine }),
   cloud: async ({ task, lang, text, image, history }) => postCloud({ task, lang, text, history, imageJpeg: image ? await snapshot() : undefined }),
   dial,
+  using: stepUsed,
   panel: (command) => {
     ui.panel = command === 'show_camera' ? 'camera' : 'answer';
     redraw();
@@ -268,6 +291,7 @@ document.addEventListener('pointerdown', () => {
 
 async function onAction(key) {
   if (key === 'mic') {
+    stepUsed('voice_input');
     if (!camera || ui.cameraState !== 'on') await startCamera();
     // One tap listens once when "always listening" is off; otherwise the tap asks the default question.
     if (status.voice && !settings.alwaysListening) {
@@ -285,7 +309,10 @@ async function onAction(key) {
     ui.muted = !ui.muted;
     ui.partial = '';
     if (ui.muted) stt.stop();
-    else if (settings.alwaysListening) await startListening();
+    else {
+      stepUsed('voice_input'); // unmuting is asking to speak
+      if (settings.alwaysListening) await startListening();
+    }
   } else if (key === 'slower' || key === 'faster') {
     settings.speechRate = Math.min(1.5, Math.max(0.5, settings.speechRate + (key === 'faster' ? 0.25 : -0.25)));
     prepareVoice();

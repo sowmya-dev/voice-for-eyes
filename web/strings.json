@@ -92,7 +92,15 @@
     "serviceOk": "Working",
     "serviceDown": "Down",
     "serviceNotSet": "Not set",
-    "serviceUnchecked": "Not checked yet"
+    "serviceUnchecked": "Not checked yet",
+    "keyBanner": "Key not set to perform {operations}.",
+    "keyOpVoiceInput": "voice input",
+    "keyOpUnderstanding": "understanding your question",
+    "keyOpSpokenReplies": "spoken replies",
+    "keyOpLabelReading": "label reading",
+    "keyOpTabletCounting": "tablet counting",
+    "keyOpSurroundings": "describing surroundings",
+    "keyOpGeneralQuestions": "general questions"
   },
   "hi": {
     "waiting": "आपकी बात का इंतज़ार है",
@@ -187,7 +195,15 @@
     "serviceOk": "काम कर रही है",
     "serviceDown": "बंद है",
     "serviceNotSet": "सेट नहीं है",
-    "serviceUnchecked": "अभी जाँच नहीं हुई"
+    "serviceUnchecked": "अभी जाँच नहीं हुई",
+    "keyBanner": "{operations} के लिए की सेट नहीं है।",
+    "keyOpVoiceInput": "आवाज़ इनपुट",
+    "keyOpUnderstanding": "आपका सवाल समझना",
+    "keyOpSpokenReplies": "बोलकर जवाब",
+    "keyOpLabelReading": "लेबल पढ़ना",
+    "keyOpTabletCounting": "गोलियाँ गिनना",
+    "keyOpSurroundings": "आसपास का वर्णन",
+    "keyOpGeneralQuestions": "सामान्य सवाल"
   },
   "te": {
     "waiting": "మీరు మాట్లాడటానికి వేచి ఉన్నాను",
@@ -282,7 +298,15 @@
     "serviceOk": "పనిచేస్తోంది",
     "serviceDown": "పనిచేయడం లేదు",
     "serviceNotSet": "సెట్ చేయలేదు",
-    "serviceUnchecked": "ఇంకా తనిఖీ చేయలేదు"
+    "serviceUnchecked": "ఇంకా తనిఖీ చేయలేదు",
+    "keyBanner": "{operations} కోసం కీ సెట్ చేయలేదు.",
+    "keyOpVoiceInput": "వాయిస్ ఇన్‌పుట్",
+    "keyOpUnderstanding": "మీ ప్రశ్నను అర్థం చేసుకోవడం",
+    "keyOpSpokenReplies": "మాట్లాడి ఇచ్చే సమాధానాలు",
+    "keyOpLabelReading": "లేబుల్ చదవడం",
+    "keyOpTabletCounting": "మాత్రలు లెక్కించడం",
+    "keyOpSurroundings": "చుట్టుపక్కల వివరణ",
+    "keyOpGeneralQuestions": "సాధారణ ప్రశ్నలు"
   },
   "kn": {
     "waiting": "ನೀವು ಮಾತನಾಡುವುದನ್ನು ಕಾಯುತ್ತಿದ್ದೇನೆ",
@@ -377,6 +401,14 @@
     "serviceOk": "ಕೆಲಸ ಮಾಡುತ್ತಿದೆ",
     "serviceDown": "ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ",
     "serviceNotSet": "ಹೊಂದಿಸಲಾಗಿಲ್ಲ",
-    "serviceUnchecked": "ಇನ್ನೂ ಪರಿಶೀಲಿಸಿಲ್ಲ"
+    "serviceUnchecked": "ಇನ್ನೂ ಪರಿಶೀಲಿಸಿಲ್ಲ",
+    "keyBanner": "ಕೀ ಹೊಂದಿಸಲಾಗಿಲ್ಲ: {operations}.",
+    "keyOpVoiceInput": "ಧ್ವನಿ ಇನ್‌ಪುಟ್",
+    "keyOpUnderstanding": "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುವುದು",
+    "keyOpSpokenReplies": "ಮಾತಿನ ಉತ್ತರಗಳು",
+    "keyOpLabelReading": "ಲೇಬಲ್ ಓದುವುದು",
+    "keyOpTabletCounting": "ಮಾತ್ರೆ ಎಣಿಕೆ",
+    "keyOpSurroundings": "ಸುತ್ತಮುತ್ತಲಿನ ವಿವರಣೆ",
+    "keyOpGeneralQuestions": "ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು"
   }
 }

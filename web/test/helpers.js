@@ -32,6 +32,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
   let captures = 0;
   let countCalls = 0; // how often the strip model was asked
   const agentRequests = []; // every request to the model, with its mode
+  const used = []; // every keyed step the assistant reported (missing-key-banner)
   const queue = [...readings];
   const countQueue = counts ? [...counts] : null;
   let loading = null; // sentences matching this never start playing
@@ -70,6 +71,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
     setSpeechLanguage: (lang) => speechLanguages.push(lang),
     onView: (v) => views.push(v),
     log: () => {},
+    using: (operation) => used.push(operation),
     agent: agent ? {
       decide: async (request) => { agentRequests.push({ mode: 'decide', ...request }); return agent.decide ? agent.decide(request) : null; },
       word: async (request) => { agentRequests.push({ mode: 'word', ...request }); return agent.word ? agent.word(request) : { say: request.draft }; },
@@ -78,7 +80,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
   };
   const assistant = createAssistant(ports);
   return {
-    assistant, said, views, dialled, cloudCalls, speechLanguages, screensAtRead, agentRequests,
+    assistant, said, views, dialled, cloudCalls, speechLanguages, screensAtRead, agentRequests, used,
     duringNextRead: (act) => { reading_ = act; },
     captures: () => captures,
     countCalls: () => countCalls,

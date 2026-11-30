@@ -215,6 +215,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   };
   const sayText = (text, onStart) => {
     remember('assistant', text);
+    ports.using('spoken_replies');
     return ports.say(text, state.lang, onStart);
   };
   const agentOn = () => Boolean(ports.agent) && state.agentDownTurn !== state.turn;
@@ -251,6 +252,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   async function capture() {
     const started = ports.now();
     try {
+      ports.using('label_reading');
       const result = await ports.capture();
       result.reading = await secondReader(result);
       // Every read adds to what is known about the strip, so a name from the front and an expiry from the back add up.
@@ -567,6 +569,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   const labelNow = (fallback) => state.label?.reading ?? fallback;
 
   async function count(turn, ctx) {
+    ports.using('tablet_counting');
     const known = remembered();
     if (known?.counting) await known.counting;
     if (stale(turn)) return;
@@ -672,6 +675,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   // ---------- cloud: surroundings and general questions only ----------
   async function cloud(intent, turn, ctx) {
+    ports.using(intent.name === 'scene' ? 'surroundings' : 'general_questions');
     const offline = intent.name === 'scene' ? 'scene.offline' : 'general.offline';
     const status = ports.cloudState();
     let segment = seg(offline);
@@ -853,6 +857,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   // The model's reading of the utterance: an action, its own checked words, or null to use the keyword rules.
   // It is told what the app is waiting for and whether a label was read, never the label's fields.
   async function decide(said) {
+    ports.using('understanding');
     if (!ports.agent) return null;
     const offer = state.offer?.aspect;
     const waitingFor = state.risk?.asked ? 'risk' : offer ? (offer === 'text' ? 'more_text' : 'offer') : state.task ? 'move_medicine' : null;

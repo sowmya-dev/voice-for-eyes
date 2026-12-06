@@ -156,20 +156,20 @@ test('Expired: warning, the date, and get a new one', async () => {
 
 test('Days left: the date, then the days left and that it can still be taken', async () => {
   const text = await expiryAnswer(at(2026, 12, 10));
-  assert.match(text, /^The expiry is on .*\. It has 12 days left, so you can still take it\.$/);
+  assert.match(text, /^The expiry is on .*\. It has 12 days left, so you can still take it\.( Do you want to know what this medicine is\?)?$/);
   assert.doesNotMatch(text, /expires within/, 'the days left are the notice');
 });
 
 test('Expires today: it can still be taken today', async () => {
-  assert.match(await expiryAnswer(at(2026, 11, 28)), /^The expiry is on .*\. It expires today, so you can still take it today\.$/);
+  assert.match(await expiryAnswer(at(2026, 11, 28)), /^The expiry is on .*\. It expires today, so you can still take it today\.( Do you want to know what this medicine is\?)?$/);
 });
 
 test('Months left: how many more months', async () => {
-  assert.match(await expiryAnswer(at(2027, 4, 28)), /^The expiry is on .*\. It is good for about 5 more months\.$/);
+  assert.match(await expiryAnswer(at(2027, 4, 28)), /^The expiry is on .*\. It is good for about 5 more months\.( Do you want to know what this medicine is\?)?$/);
 });
 
 test('Years left: more than N years', async () => {
-  assert.match(await expiryAnswer(at(2029, 2, 28)), /^The expiry is on .*\. It is good for more than 2 years\.$/);
+  assert.match(await expiryAnswer(at(2029, 2, 28)), /^The expiry is on .*\. It is good for more than 2 years\.( Do you want to know what this medicine is\?)?$/);
 });
 
 test('Expiry not read: the system says the expiry date is not found', async () => {

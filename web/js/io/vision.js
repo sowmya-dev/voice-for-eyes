@@ -55,32 +55,38 @@ export function createVision(camera, { textReader = () => 'device' } = {}) {
 
   // One read at a time: the OCR engine is shared.
   let queue = Promise.resolve();
-  const capture = () => {
-    const next = queue.then(readLabel);
+  const capture = (options) => {
+    const next = queue.then(() => readLabel(options));
     queue = next.catch(() => {});
     return next;
   };
 
-  async function readLabel() {
+  async function readLabel({ cloud = true } = {}) {
     const frames = await camera.grabFrames();
     if (!frames.length) {
       return { reading: { ...emptyReading(), lines: [], frame: { width: 1, height: 1 } }, quality: { sharpness: 0, contrast: 0, brightness: 0, motion: 0 } };
     }
     const size = { width: frames[0].width, height: frames[0].height };
-    const chosen = textReader();
+    const chosen = cloud ? textReader() : 'device'; // cloud: false is the read loop's cap (fewer-calls-core-flow)
     const colour = chosen !== 'device' ? frames.map((f) => ({ ...f, data: new Uint8ClampedArray(f.data) })) : null; // the worker takes the originals
     const cleaned = await clean(frames);
     // Text readers, swappable: each gives { lines, reading } or null. Cloud Vision reads the colour frames in any
     // direction; the device reader (PaddleOCR on the cleaned copies) is always the fallback.
+    let device = null; // what the device reader cost, when it was the one used
     const readers = {
       google: () => readCloud(colour, cleaned.used, postOcr, undefined, cleaned.copies.find((c) => c.kind === 'enhanced')),
-      device: () => readOriented(cleaned.copies, async (copy, turn) => readCopy(await loadOcr(), copy, turn)),
+      device: async () => {
+        const started = performance.now();
+        const read = await readOriented(cleaned.copies, async (copy, turn) => readCopy(await loadOcr(), copy, turn));
+        device = { turns: read.turns, readMs: Math.round(performance.now() - started) };
+        return read;
+      },
     };
     const { lines, reading } = await readWith(readers, chosen);
     // Guidance uses the copy that found the most text.
     reading.lines = lines.reduce((a, b) => (b.length > a.length ? b : a));
     reading.frame = size;
-    return { reading, copies: lines, quality: cleaned.quality, frontCamera: camera.isFrontCamera() }; // copies: for the second reader
+    return { reading, copies: lines, quality: cleaned.quality, frontCamera: camera.isFrontCamera(), ...device }; // copies: for the second reader
   }
 
   // Counting uses the server-side strip model only when one is configured. The model was trained on
@@ -141,39 +147,37 @@ export async function countFrames(frames, used, post) {
 // Reads every copy upright and keeps what it finds. A strip can print the name along its length and the
 // expiry across it, so each missing name or expiry is looked for at its own quarter turn: the averaged copy
 // is read at each turn, and a turn that shows the field must be confirmed by a second copy at that turn.
+// The turns are read one at a time and reading stops as soon as nothing is missing (`turns`: how many were read).
 export async function readOriented(copies, read) {
   const upright = [];
   for (const copy of copies) upright.push(await read(copy, 0));
   const reading = agree(upright.map(extractFields));
-  if (reading.name && reading.expiry) return { lines: upright, reading };
+  const missing = () => ['name', 'expiry'].filter((field) => !reading[field]);
+  if (!missing().length) return { lines: upright, reading, turns: 0 };
   const probe = copies.find((c) => c.kind === 'averaged') ?? copies[0];
   const second = copies.find((c) => c.kind === 'enhanced' && c !== probe) ?? copies.find((c) => c !== probe);
-  const turns = [];
+  const used = [];
+  let turns = 0;
   for (const turn of [1, 2, 3]) {
+    if (!missing().length) break;
     const lines = await read(probe, turn);
-    turns.push({ turn, lines, fields: extractFields(lines), confirm: null });
-  }
-  turns.sort((a, b) => textWeight(b.lines) - textWeight(a.lines));
-  const used = new Set();
-  for (const field of ['name', 'expiry']) {
-    if (reading[field]) continue;
-    for (const t of turns.filter((x) => x.fields[field])) {
-      t.confirm ??= second ? await read(second, t.turn) : [];
+    turns += 1;
+    const t = { lines, fields: extractFields(lines), confirm: null };
+    for (const field of missing()) {
+      if (reading[field] || !t.fields[field]) continue;
+      t.confirm ??= second ? await read(second, turn) : [];
       const agreed = agree([t.fields, extractFields(t.confirm)]);
       if (!agreed[field]) continue;
       // Anything else this turn confirms fills only what the upright reading left empty.
       for (const [key, value] of Object.entries(agreed)) {
         if (value !== null && !Array.isArray(value) && reading[key] == null) reading[key] = value;
       }
-      used.add(t);
-      break;
+      if (!used.includes(t)) used.push(t);
     }
   }
   reading.labelId = labelIdOf(reading.name, reading.expiry);
-  return { lines: [...upright, ...[...used].flatMap((t) => [t.lines, t.confirm])], reading };
+  return { lines: [...upright, ...used.flatMap((t) => [t.lines, t.confirm])], reading, turns };
 }
-
-const textWeight = (lines) => lines.reduce((sum, l) => sum + l.score * l.text.trim().length, 0);
 
 // `turn` quarter turns clockwise. Pixels are moved as whole 32-bit RGBA values.
 export function rotateCopy(copy, turn) {

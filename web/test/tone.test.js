@@ -15,7 +15,8 @@ test('Identified as a sentence', async () => {
 test('Offer what is left: asked about the expiry, offered what the medicine is', async () => {
   const t = setup();
   await t.hear('When does it expire?');
-  assert.equal(t.said.at(-1).text, OFFER_WHAT);
+  assert.equal(t.said.length, 1, 'the answer and the offer are one reply');
+  assert.ok(t.said[0].text.endsWith(OFFER_WHAT), t.said[0].text);
 });
 
 test('Offer accepted: answered from the remembered label, with no new read', async () => {

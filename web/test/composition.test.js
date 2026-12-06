@@ -73,16 +73,16 @@ test('Composition printed: answered from memory', async () => {
 test('Chemical name: the generic name when no composition is printed, then the ingredient', async () => {
   const generic = setup({ readings: [reading({ generic: 'Paracetamol Tablets IP 650 mg' })] });
   await generic.hear('What is the chemical name?');
-  assert.equal(generic.said[0].text, 'Its generic name is Paracetamol Tablets IP 650 mg.');
+  assert.equal(generic.said[0].text, 'Its generic name is Paracetamol Tablets IP 650 mg. Do you want to know what this medicine is?');
   const ingredient = setup({ readings: [reading()] });
   await ingredient.hear('What is the chemical name?');
-  assert.equal(ingredient.said[0].text, 'Its active ingredient is paracetamol.');
+  assert.equal(ingredient.said[0].text, 'Its active ingredient is paracetamol. Do you want to know what this medicine is?');
 });
 
 test('Composition not readable', async () => {
   const t = setup({ readings: [reading({ ingredient: null })] });
   await t.hear('What does it contain?');
-  assert.equal(t.said[0].text, "I can't read what it contains.");
+  assert.equal(t.said[0].text, "I can't read what it contains. Do you want to know what this medicine is?");
 });
 
 test('Tell me about it: a few plain sentences, each only when read', async () => {

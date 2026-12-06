@@ -80,6 +80,37 @@ test('Nothing readable at any turn keeps the upright reading', async () => {
   assert.equal(ocr.calls.filter(([, t]) => t !== 0).length, 3, 'only the averaged copy is tried at each turn');
 });
 
+test('Device reading stops once a turn confirms what is missing, and says how many turns it read', async () => {
+  const turned = (turn) => ocrAt(turn);
+  const upright = await readOriented(copies, turned(0).read);
+  assert.equal(upright.turns, 0, 'upright read is enough');
+  const first = turned(1);
+  const one = await readOriented(copies, first.read);
+  assert.equal(one.reading.name, 'DOLO 650');
+  assert.equal(one.turns, 1);
+  assert.deepEqual([...new Set(first.calls.filter(([, t]) => t !== 0).map(([, t]) => t))], [1], 'turns 2 and 3 are not read');
+  const half = turned(2);
+  const two = await readOriented(copies, half.read);
+  assert.equal(two.turns, 2);
+  assert.ok(!half.calls.some(([, t]) => t === 3), 'turn 3 is not read');
+});
+
+test('Device reading reads all three turns when none confirms, and the field stays missing', async () => {
+  const ocr = ocrAt(-1);
+  const result = await readOriented(copies, ocr.read);
+  assert.equal(result.turns, 3);
+  assert.equal(result.reading.name, null);
+});
+
+test('Both fields found at different turns: reading stops after the later one', async () => {
+  const [name, , expiry] = LABEL;
+  const read = async (copy, turn) => (turn === 1 ? [name] : turn === 2 ? [expiry] : NOISE);
+  const { reading, turns } = await readOriented(copies, read);
+  assert.equal(reading.name, 'DOLO 650');
+  assert.deepEqual(reading.expiry, { year: 2027, month: 12, day: null });
+  assert.equal(turns, 2);
+});
+
 const strip = { x: 100, y: 100, w: 400, h: 200 };
 const size = { width: 1280, height: 720 };
 const box = { x: 0, y: 0, w: 1, h: 1 };
@@ -156,4 +187,11 @@ test('Pockets with and without a pill: the pill_present pockets are the count, w
 
 test('Only empty pockets: 0 is the count', async () => {
   assert.equal((await countFrames(colourFrames, [0, 1], async () => marked(0, 4))).count, 0);
+});
+
+test('Browser waits as long as the server: a label read longer than a decide or word call', async () => {
+  const { agentWaitMs } = await import('../js/io/api.js');
+  assert.equal(agentWaitMs('decide'), 4500);
+  assert.equal(agentWaitMs('word'), 4500);
+  assert.ok(agentWaitMs('label') > 10000, 'past the 10 s label limit on the server');
 });

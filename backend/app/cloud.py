@@ -6,14 +6,17 @@ import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from .config import LANGUAGE_NAMES, MAX_IMAGE_CHARS, env, flow, log, size_of
+from .clients import RestService
+from .config import LANGUAGE_NAMES, MAX_IMAGE_CHARS, Language, env, flow, log, size_of
 from .guard import too_many_calls
 
 router = APIRouter()
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER = RestService(OPENROUTER_URL, lambda key: {"Authorization": f"Bearer {key}"})
 DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"]
-# Same rule as the browser: medicine and dosage questions never go to the cloud.
+# Medicine and dosage questions never go to the cloud. The browser's isMedicalAdvice (safety.js) checks the answers; both
+# hold the same core words (web/test/shared.test.js checks that), and each adds a few of its own.
 MEDICAL = re.compile(r"\b(dos(e|age)|tablets?|capsules?|pills?|medicines?|medication|drug|\d+\s*mg|expir\w*|paracetamol)\b|गोली|दवा|खुराक|మాత్ర|మందు|ಮಾತ್ರೆ|ಔಷಧ", re.I)
 
 
@@ -24,16 +27,14 @@ class Turn(BaseModel):
 
 class CloudRequest(BaseModel):
     task: Literal["general", "scene"]
-    lang: Literal["en", "hi", "te", "kn"]
+    lang: Language
     text: str = Field(min_length=1, max_length=500)
     imageJpeg: str | None = Field(default=None, max_length=MAX_IMAGE_CHARS)
     history: list[Turn] = Field(default_factory=list, max_length=4)
 
 
 async def ask_openrouter(key: str, model: str, messages: list) -> tuple[int, str | None]:
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.post(OPENROUTER_URL, headers={"Authorization": f"Bearer {key}"},
-                                     json={"model": model, "messages": messages, "max_tokens": 600})
+    response = await OPENROUTER.post(key, {"model": model, "messages": messages, "max_tokens": 600}, timeout=20)
     if response.status_code != 200:
         return response.status_code, None
     choices = response.json().get("choices") or [{}]

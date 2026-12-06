@@ -4,13 +4,12 @@ import { createAssistant } from './core/assistant.js';
 import { createKeyBanner } from './core/keybanner.js';
 import { blankView } from './core/contract.js';
 import { isEcho } from './core/echo.js';
-import { LANGUAGES } from './core/language.js';
 import { render } from './core/templates.js';
-import { todayFrom } from './core/expiry.js';
-import { fetchSpeech, getStatus, postAgent, postCloud, sendLogs } from './io/api.js';
+import { fetchSpeech, getStatus, sendLogs, takeCallStats } from './io/api.js';
+import { agentFor, createPorts } from './io/ports.js';
 import { createLog } from './io/logs.js';
 import { createCamera } from './io/camera.js';
-import { createVision, toBase64 } from './io/vision.js';
+import { createVision } from './io/vision.js';
 import { createStt } from './io/stt.js';
 import { createTts } from './io/tts.js';
 import { createRenderer } from './ui/render.js';
@@ -108,115 +107,22 @@ const prepareVoice = () => {
   for (const id of ['safety.emergency', 'help.unwell', 'risk.question']) tts.prepare(render({ id }, view.lang), view.lang).catch(() => {});
 };
 
-async function snapshot() {
-  const [frame] = await camera.grabFrames();
-  if (!frame) return undefined;
-  const full = new OffscreenCanvas(frame.width, frame.height);
-  full.getContext('2d').putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
-  const scale = Math.min(1, 768 / frame.width);
-  const small = new OffscreenCanvas(Math.round(frame.width * scale), Math.round(frame.height * scale));
-  small.getContext('2d').drawImage(full, 0, 0, small.width, small.height);
-  const blob = await small.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
-  return toBase64(new Uint8Array(await blob.arrayBuffer()));
-}
-
-// A web page cannot place a call. On a phone this opens the dialer, and the next tap opens it again if blocked.
-function dial(number) {
-  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if (phone) {
-    window.location.href = `tel:${number}`;
-    document.addEventListener('click', (event) => {
-      if (!event.target.closest('a, button')) window.location.href = `tel:${number}`;
-    }, { once: true });
-  }
-  return phone;
-}
-
-// A soft tone and a notice, so a few seconds of reading do not feel like a freeze.
-let toneContext = null;
-function readingTone() {
-  try {
-    toneContext ??= new AudioContext();
-    const oscillator = toneContext.createOscillator();
-    const gain = toneContext.createGain();
-    oscillator.frequency.value = 660;
-    gain.gain.value = 0.04;
-    oscillator.connect(gain).connect(toneContext.destination);
-    oscillator.start();
-    oscillator.stop(toneContext.currentTime + 0.12);
-  } catch { /* no sound output */ }
-}
-
-async function readForAnswer() {
-  flags.reading = true;
-  readingTone();
-  redraw();
-  try {
-    return await vision.capture();
-  } finally {
-    flags.reading = false;
-    redraw();
-  }
-}
-
-const agentFor = (status) => (status.agent
-  ? {
-    decide: (request) => postAgent({ mode: 'decide', ...request }),
-    word: (request) => postAgent({ mode: 'word', ...request }),
-    label: (request) => postAgent({ mode: 'label', lang: 'en', ...request }),
-  }
-  : null);
-
-const ports = {
-  capture: () => readForAnswer(),
-  countTablets: null, // set when the server has a strip model configured
-  agent: null, // set when the server has the conversation agent (Sarvam's model) switched on
-  say: async (text, lang, onStart) => {
-    const started = performance.now();
-    const result = await tts.say(text, lang, onStart);
-    log({ stage: 'speak', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { text, lang, result } });
-    if (result === 'end' && flags.noVoice) {
-      flags.noVoice = false;
-      redraw();
-    }
-    return result;
-  },
-  setSpeechLanguage: (lang) => stt.setLanguage(LANGUAGES[lang].bcp47),
-  stopSpeaking: () => tts.stop(),
-  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  now: () => performance.now(),
-  timer: (ms, fn) => {
-    const id = setTimeout(fn, ms);
-    return () => clearTimeout(id);
-  },
-  today: () => todayFrom(new Date()),
-  cloudState: () => ({ enabled: settings.cloudHelp, keyConfigured: status.cloud, online: navigator.onLine }),
-  cloud: async ({ task, lang, text, image, history }) => postCloud({ task, lang, text, history, imageJpeg: image ? await snapshot() : undefined }),
-  dial,
-  using: stepUsed,
-  panel: (command) => {
-    ui.panel = command === 'show_camera' ? 'camera' : 'answer';
-    redraw();
-  },
-  onView: (next) => {
-    // While the user is framing the strip, a phone shows the camera first.
-    if (next.screen !== view.screen) ui.panel = ['5c', 'reading'].includes(next.screen) ? 'camera' : 'answer';
-    const changedLanguage = next.lang !== view.lang;
-    if (changedLanguage) flags.noVoice = false;
-    view = next;
-    if (changedLanguage) prepareVoice();
-    redraw();
-  },
-  log,
-};
+const ports = createPorts({
+  camera, vision, tts, log, flags, ui, settings, redraw, prepareVoice, using: stepUsed,
+  stt: { setLanguage: (code) => stt.setLanguage(code) }, // the speech input is made below
+  getStatus: () => status,
+  getView: () => view,
+  setView: (next) => { view = next; },
+});
 
 const assistant = createAssistant(ports);
 
 async function hear(utterance) {
   const started = performance.now();
+  takeCallStats(); // each turn counts its own calls
   try {
     await assistant.hear(utterance);
-    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { heard: utterance.text, lang: utterance.sttLang } });
+    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { heard: utterance.text, lang: utterance.sttLang, calls: takeCallStats() } });
   } catch (error) {
     log({ stage: 'turn', outcome: 'error', code: error.name, detail: { heard: utterance.text } });
     console.error(error);

@@ -84,20 +84,20 @@ const meshed = (over = {}) => reading({ entries: entriesOf(toRows(azithral.lines
 test('Asked for a printed detail: the batch number, as printed', async () => {
   const t = setup({ readings: [meshed()] });
   await t.hear('What is the batch number?');
-  assert.equal(t.said[0].text, 'The Batch No. is AT2408.');
+  assert.equal(t.said[0].text, 'The Batch No. is AT2408. Do you want to know what this medicine is?');
 });
 
 test('Asked when it was made: the manufacturing date, never called the expiry', async () => {
   const t = setup({ readings: [meshed()] });
   await t.hear('When was it made?');
-  assert.equal(t.said[0].text, 'It was made in August 2024.');
+  assert.equal(t.said[0].text, 'It was made in August 2024. Do you want to know what this medicine is?');
   assert.doesNotMatch(t.text(), /expir/i);
 });
 
 test('Detail not on the label: said so, nothing guessed', async () => {
   const t = setup({ readings: [meshed()] });
   await t.hear('What is the storage temperature?');
-  assert.equal(t.said[0].text, 'That is not found on the label.');
+  assert.equal(t.said[0].text, 'That is not found on the label. Do you want to know what this medicine is?');
 });
 
 test('a detail question that is really the expiry or dosage keeps their rules', async () => {

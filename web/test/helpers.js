@@ -30,6 +30,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
   let reading_ = null; // runs once, in the middle of the next camera read
   const speechLanguages = [];
   let captures = 0;
+  const captureOptions = []; // what each camera read was asked
   let countCalls = 0; // how often the strip model was asked
   const agentRequests = []; // every request to the model, with its mode
   const used = []; // every keyed step the assistant reported (missing-key-banner)
@@ -39,7 +40,8 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
   let cancelLoading = null;
   let waiting = null; // runs once, during the next wait for the user to move the medicine
   const ports = {
-    capture: async () => {
+    capture: async (options) => {
+      captureOptions.push(options);
       captures += 1;
       clock += 2000;
       screensAtRead.push(views.at(-1)?.screen ?? '1');
@@ -83,6 +85,7 @@ export function setup({ readings = [reading()], counts = null, cloud = null, clo
     assistant, said, views, dialled, cloudCalls, speechLanguages, screensAtRead, agentRequests, used,
     duringNextRead: (act) => { reading_ = act; },
     captures: () => captures,
+    captureOptions,
     countCalls: () => countCalls,
     advance: (ms) => { clock += ms; },
     duringNextWait: (act) => { waiting = act; },

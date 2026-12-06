@@ -3,6 +3,7 @@ or reads label text (label)."""
 import json
 import re
 from collections import deque
+from functools import cache
 from typing import Annotated, Literal
 
 import httpx
@@ -10,14 +11,17 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import health
-from .config import LANGUAGE_NAMES, env, flow, log, pick
+from .clients import RestService
+from .config import LANGUAGE_NAMES, Language, env, flow, log, pick, seconds
 from .guard import too_many_calls
 
 router = APIRouter()
 
 SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
+SARVAM_CHAT = RestService(SARVAM_CHAT_URL, lambda key: {"api-subscription-key": key})
 AGENT_MODEL = "sarvam-105b-conversations"  # Sarvam's model for voice agents; it runs with reasoning off
 AGENT_TIMEOUT_S = 4.0  # after this the browser uses the keyword rules and fixed sentences
+LABEL_TIMEOUT_S = 10.0  # a label read writes up to 900 tokens, so it gets longer; AGENT_LABEL_TIMEOUT_S changes it
 AGENT_CALLS_PER_MINUTE = 60  # one or two calls per utterance
 agent_calls: deque = deque()
 AGENTS = {"sarvam": None}  # CONVERSATION=sarvam, or rules to switch the model off
@@ -28,7 +32,7 @@ ACTIONS = {
                                 "nutrition", "warnings", "which_to_take", "took_one", "took_more", "detail", "shelf"]},
     "answer_question": {"answer": ["yes", "no"]},
     "get_help": {"kind": ["emergency", "unwell"]},
-    "set_language": {"language": ["en", "hi", "te", "kn"]},
+    "set_language": {"language": list(LANGUAGE_NAMES)},
     "app_command": {"command": ["start_over", "back", "later", "continue", "take_photo", "open_settings", "next"]},
     "describe_surroundings": {"question": None},
 }
@@ -120,7 +124,7 @@ class AgentTurn(BaseModel):
 class AgentRequest(BaseModel):
     """Only these fields reach Sarvam: no picture, and no label fields when understanding an utterance."""
     mode: Literal["decide", "word", "label"]
-    lang: Literal["en", "hi", "te", "kn"]
+    lang: Language
     text: str = Field(default="", max_length=500)
     waitingFor: Literal["risk", "offer", "more_text", "move_medicine"] | None = None
     offer: Literal["all", "expiry", "count", "dose"] | None = None
@@ -140,6 +144,7 @@ def conversation() -> str:
     return name if name == "rules" or (env("SARVAM_API_KEY") and not health.is_down("sarvam")) else "rules"
 
 
+@cache  # the actions never change while the app runs
 def tool_schemas() -> list:
     def param(values):
         return {"type": "string", "enum": values} if values else {"type": "string", "maxLength": 500}
@@ -238,13 +243,17 @@ def label_reply(content) -> dict | None:
             "packPerStrip": pack if isinstance(pack, int) and 0 < pack < 1000 else None, "entries": entries}
 
 
+def time_limit(label: bool) -> float:
+    """Seconds one Sarvam call may take: a label read has its own limit, apart from deciding and wording."""
+    return seconds("AGENT_LABEL_TIMEOUT_S", LABEL_TIMEOUT_S) if label else AGENT_TIMEOUT_S
+
+
 async def ask_sarvam(key: str, messages: list, tools: list | None = None, schema: dict | None = None) -> dict:
     body = {"model": AGENT_MODEL, "messages": messages, "max_tokens": 900 if schema else 200, **({"tools": tools} if tools else {})}
     if schema:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "label", "strict": True, "schema": schema}}
         body["temperature"] = 0.1  # reading, not writing
-    async with httpx.AsyncClient(timeout=AGENT_TIMEOUT_S) as client:
-        response = await client.post(SARVAM_CHAT_URL, headers={"api-subscription-key": key}, json=body)
+    response = await SARVAM_CHAT.post(key, body, timeout=time_limit(bool(schema)))
     response.raise_for_status()
     return response.json()["choices"][0]["message"]
 
@@ -277,6 +286,9 @@ async def converse(request: AgentRequest) -> dict:
             return {"label": read} if read else {"error": "unavailable"}
         message = await ask_sarvam(env("SARVAM_API_KEY"), decide_messages(request) if deciding else word_messages(request),
                                    tool_schemas() if deciding else None)
+    except httpx.TimeoutException:  # counted apart from other failures, to tune the limits
+        log.warning("agent %s timeout after %gs", request.mode, time_limit(request.mode == "label"))
+        return {"error": "unavailable"}
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:  # the browser falls back to the rules
         log.warning("agent %s failed: %s", request.mode, type(error).__name__)
         return {"error": "unavailable"}

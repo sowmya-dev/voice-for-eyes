@@ -177,5 +177,6 @@ Decision on 2026-11-28, not in the problem statement.
 | Cut-off expiry: say so and ask someone to check, no retries (replaces the prompt's blur steps for this case) | failure-recovery: Cut strip |
 | A 5-second "Key not set to perform {operation}" banner from the top whenever a step runs without its key; one combined banner; screen readers announce it, the app's voice does not (user, 2026-11-30) | missing-key-banner: Key status, Missing key banner |
 | One shared client per outside service (singleton), a label-read time limit, early stop for the device reader's quarter turns, optional recheck of a service found down (user, 2026-12-06; issue #5 section 3) | shared-clients-and-timeouts: One client per service for the app's life, Label read time limit, Device reading stops early, Recheck of a service found down |
+| Fewer service calls in the core flow: calls per turn logged, answer and offer in one reply, fixed hold-still line, reused voice audio, three cloud reads per loop (user, 2026-12-06; issue #5 section 1) | fewer-calls-core-flow: Calls and time per turn, Answer and offer in one reply, Fixed lines spoken as written, Spoken replies reused, Cloud label reads capped |
 
 Reading prescriptions is out of scope for now and may be developed later.

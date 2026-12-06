@@ -103,3 +103,53 @@ def test_the_voice_settings_that_passed_the_strength_check(monkeypatch):
     monkeypatch.setattr(sarvamai, "AsyncSarvamAI", FakeClient)
     assert asyncio.run(tts.ask_sarvam_tts("k", "Dolo 650", "te-IN", 1.0)) == ["AAAA"]
     assert (asked["model"], asked["speaker"], asked["enable_preprocessing"]) == ("bulbul:v3", "shubh", True)
+
+
+# ---------- fewer-calls-core-flow: Spoken replies reused ----------
+def counting(monkeypatch, audio=None, fail=False):
+    monkeypatch.setenv("SARVAM_API_KEY", "k")
+    calls = []
+
+    async def fake(key, text, language_code, pace):
+        calls.append((text, language_code, pace))
+        if fail:
+            raise RuntimeError("down")
+        return [audio or wav(10)]
+
+    monkeypatch.setattr(tts, "ask_sarvam_tts", fake)
+    return calls
+
+
+def test_same_reply_again_is_one_voice_call(monkeypatch):
+    calls = counting(monkeypatch)
+    first = client.post("/api/tts", json=BODY).json()
+    second = client.post("/api/tts", json=BODY).json()
+    assert first == second and len(calls) == 1
+
+
+def test_different_pace_or_language_is_a_new_call(monkeypatch):
+    calls = counting(monkeypatch)
+    client.post("/api/tts", json=BODY)
+    client.post("/api/tts", json={**BODY, "pace": 1.0})
+    client.post("/api/tts", json={**BODY, "lang": "hi"})
+    assert len(calls) == 3
+
+
+def test_kept_audio_is_bounded_and_drops_the_longest_unused_first(monkeypatch):
+    calls = counting(monkeypatch, audio="A" * 100)
+    monkeypatch.setattr(tts, "TTS_CACHE_BYTES", 250)
+    for text in ("one", "two", "three"):  # three replies of 100 bytes: the first is dropped
+        client.post("/api/tts", json={**BODY, "text": text})
+    assert [k[0] for k in tts.tts_cache] == ["two", "three"]
+    client.post("/api/tts", json={**BODY, "text": "two"})  # used again: now "three" is the longest unused
+    client.post("/api/tts", json={**BODY, "text": "four"})
+    assert [k[0] for k in tts.tts_cache] == ["two", "four"]
+    assert len(calls) == 4
+
+
+def test_a_failed_reply_is_not_kept(monkeypatch):
+    calls = counting(monkeypatch, fail=True)
+    assert client.post("/api/tts", json=BODY).json() == {"error": "unavailable"}
+    assert tts.tts_cache == {} and len(calls) == 1
+    client.post("/api/tts", json=BODY)
+    assert len(calls) == 2

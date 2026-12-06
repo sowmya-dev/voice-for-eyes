@@ -2,7 +2,7 @@
 import base64
 import io
 import wave
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Literal
 
 from fastapi import APIRouter
@@ -17,6 +17,8 @@ router = APIRouter()
 
 TTS_CALLS_PER_MINUTE = 90
 tts_calls: deque = deque()
+TTS_CACHE_BYTES = 32_000_000  # audio kept in memory only, by (text, lang, pace); least recently used goes first
+tts_cache: OrderedDict = OrderedDict()
 
 
 class TtsRequest(BaseModel):
@@ -50,8 +52,9 @@ def join_wav(parts: list[str]) -> str:
 @router.post("/api/tts")
 async def speak(request: TtsRequest):
     # The reply text can name a medicine and its printed dosage. It is logged (platform-and-privacy decision 13).
+    kept = (request.text, request.lang, request.pace) in tts_cache
     result = await speak_reply(request)
-    flow("tts", lang=request.lang, pace=request.pace, text=request.text,
+    flow("tts", lang=request.lang, pace=request.pace, text=request.text, cached=kept and "audio" in result,
          **({"audio_bytes": size_of(result["audio"])} if "audio" in result else result))
     return result
 
@@ -62,11 +65,19 @@ async def speak_reply(request: TtsRequest) -> dict:
         return {"error": "key_not_set"}
     if health.is_down("sarvam"):
         return {"error": "unavailable"}  # the browser speaks with a voice on the device
+    cache_key = (request.text, request.lang, request.pace)
+    if cache_key in tts_cache:
+        tts_cache.move_to_end(cache_key)
+        return {"audio": tts_cache[cache_key]}
     if too_many_calls(tts_calls, TTS_CALLS_PER_MINUTE):
         return {"error": "rate_limited"}
     try:
         parts = await ask_sarvam_tts(key, request.text, f"{request.lang}-IN", request.pace)
-        return {"audio": join_wav(parts)}
+        audio = join_wav(parts)
+        tts_cache[cache_key] = audio
+        while sum(len(a) for a in tts_cache.values()) > TTS_CACHE_BYTES and len(tts_cache) > 1:
+            tts_cache.popitem(last=False)
+        return {"audio": audio}
     except Exception as error:  # the browser falls back to a voice on the device
         log.warning("speech synthesis failed: %s", type(error).__name__)
         return {"error": "rate_limited" if getattr(error, "status_code", None) == 429 else "unavailable"}

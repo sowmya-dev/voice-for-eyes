@@ -12,6 +12,7 @@ const talk = (say) => ({ say });
 // A fake model that maps what was said to a reply.
 const model = (replies, word) => ({ decide: async (r) => replies[r.text] ?? null, ...(word ? { word } : {}) });
 const decides = (t) => t.agentRequests.filter((r) => r.mode === 'decide');
+const OFFER = 'Do you want to know what this medicine is?';
 const worded = (t) => t.agentRequests.filter((r) => r.mode === 'word');
 const WARNING = 'Warning: this has expired. Please do not take it.';
 
@@ -80,10 +81,11 @@ test('Unknown action: the keyword rules handle the utterance', async () => {
 // ---------- natural replies around fixed facts ----------
 test('Natural expiry answer: the model words it, keeping the date and the months', async () => {
   const t = setup({ readings: [reading({ expiry: { year: 2027, month: 4, day: null } })], agent: model({ 'When does it expire?': act('read_medicine', { topic: 'expiry' }) },
-    async () => ({ say: 'Good news, it is fine. The expiry is on April 2027, so it is good for about 5 more months.' })) });
+    async () => ({ say: 'Good news, it is fine. The expiry is on April 2027, so it is good for about 5 more months. Do you want to know what this medicine is?' })) });
   await t.hear('When does it expire?');
-  assert.equal(t.said[0].text, 'Good news, it is fine. The expiry is on April 2027, so it is good for about 5 more months.');
-  assert.equal(worded(t)[0].draft, 'The expiry is on April 2027. It is good for about 5 more months.');
+  assert.equal(t.said[0].text, 'Good news, it is fine. The expiry is on April 2027, so it is good for about 5 more months. Do you want to know what this medicine is?');
+  assert.equal(worded(t)[0].draft, 'The expiry is on April 2027. It is good for about 5 more months. Do you want to know what this medicine is?');
+  assert.deepEqual(worded(t)[0].mustSay, [OFFER], 'the offer is kept word for word');
   assert.equal(t.view().spoken.startsWith('Good news'), true, 'the screen shows what was said');
 });
 
@@ -149,7 +151,7 @@ test('Small talk: "hello, how are you?" is answered like a person, without the c
 test('Agreeing to an offer: "sare" is taken as yes, and the model is told what was offered', async () => {
   const t = setup({ agent: model({ 'When does it expire?': act('read_medicine', { topic: 'expiry' }), sare: act('answer_question', { answer: 'yes' }) }) });
   await t.hear('When does it expire?');
-  assert.equal(t.said.at(-1).text, 'Do you want to know what this medicine is?');
+  assert.ok(t.said.at(-1).text.endsWith('Do you want to know what this medicine is?'));
   t.clear();
   await t.hear('sare');
   assert.match(t.said[0].text, /^This is Dolo 650/);
@@ -213,13 +215,13 @@ test('Printed detail: "how much does this strip cost?" calls the detail action a
   const say = 'how much does this strip cost?';
   const t = setup({ readings: [priced()], agent: model({ [say]: act('read_medicine', { topic: 'detail', detail: 'price' }) }) });
   await t.hear(say);
-  assert.equal(t.said[0].text, 'The M.R.P. is 210.00.');
+  assert.equal(t.said[0].text, 'The M.R.P. is 210.00. Do you want to know what this medicine is?');
   assert.deepEqual(fromAction(act('read_medicine', { topic: 'detail', detail: 'price' }).action), { intent: { name: 'identify', aspect: 'detail' }, detail: 'price' });
 });
 
 test('Answer from the mesh: the model may say a printed value the draft missed, but no number that is not printed', async () => {
   const ask = 'what does the strip charge';
-  for (const [reply, spoken] of [['It costs 210.00, as printed.', 'It costs 210.00, as printed.'], ['It costs 300.', 'That is not found on the label.']]) {
+  for (const [reply, spoken] of [['It costs 210.00, as printed. Do you want to know what this medicine is?', 'It costs 210.00, as printed. Do you want to know what this medicine is?'], ['It costs 300.', 'That is not found on the label. Do you want to know what this medicine is?']]) {
     const t = setup({ readings: [priced()], agent: model({ [ask]: act('read_medicine', { topic: 'detail', detail: 'charge' }) }, async (r) => {
       assert.ok(r.mesh.includes('M.R.P.: 210.00'));
       return { say: reply };
@@ -232,7 +234,7 @@ test('Answer from the mesh: the model may say a printed value the draft missed, 
 test('without the model, price and batch questions are answered from the entries', async () => {
   const t = setup({ readings: [priced()] });
   await t.hear('how much does it cost');
-  assert.equal(t.said[0].text, 'The M.R.P. is 210.00.');
+  assert.equal(t.said[0].text, 'The M.R.P. is 210.00. Do you want to know what this medicine is?');
 });
 
 // ---------- asking for the name ----------
@@ -261,7 +263,7 @@ test('Made-up number or date: "February 2027" worded as "March 2027" is not spok
   for (const bad of ['The expiry is on March 2027. It is good for about 3 more months.', 'The expiry is on February 2027. It is good for about 4 more months.', 'Take 2 a day. The expiry is on February 2027. It is good for about 3 more months.']) {
     const t = setup({ agent: model({ 'When does it expire?': act('read_medicine', { topic: 'expiry' }) }, async () => ({ say: bad })) });
     await t.hear('When does it expire?');
-    assert.equal(t.said[0].text, 'The expiry is on February 2027. It is good for about 3 more months.', bad);
+    assert.equal(t.said[0].text, 'The expiry is on February 2027. It is good for about 3 more months. Do you want to know what this medicine is?', bad);
   }
 });
 

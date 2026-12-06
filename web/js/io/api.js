@@ -11,7 +11,17 @@ export async function getStatus() {
   }
 }
 
+// Calls made and time spent waiting, by route, since the last takeCallStats(): counts and times only, never text.
+let stats = {};
+export function takeCallStats() {
+  const taken = stats;
+  stats = {};
+  return taken;
+}
+
 async function post(path, body, timeoutMs) {
+  const route = path.split('/')[2] === 'vision' ? 'fallback' : path.split('/')[2]; // /api/<route>
+  const started = performance.now();
   try {
     const response = await fetch(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs),
@@ -19,6 +29,10 @@ async function post(path, body, timeoutMs) {
     return response.ok ? await response.json() : { error: 'unavailable' };
   } catch {
     return { error: 'unavailable' };
+  } finally {
+    const seen = (stats[route] ??= { n: 0, ms: 0 });
+    seen.n += 1;
+    seen.ms += Math.round(performance.now() - started);
   }
 }
 

@@ -7,7 +7,7 @@ import { isEcho } from './core/echo.js';
 import { LANGUAGES } from './core/language.js';
 import { render } from './core/templates.js';
 import { todayFrom } from './core/expiry.js';
-import { fetchSpeech, getStatus, postAgent, postCloud, sendLogs } from './io/api.js';
+import { fetchSpeech, getStatus, postAgent, postCloud, sendLogs, takeCallStats } from './io/api.js';
 import { createLog } from './io/logs.js';
 import { createCamera } from './io/camera.js';
 import { createVision, toBase64 } from './io/vision.js';
@@ -147,12 +147,12 @@ function readingTone() {
   } catch { /* no sound output */ }
 }
 
-async function readForAnswer() {
+async function readForAnswer(options) {
   flags.reading = true;
   readingTone();
   redraw();
   try {
-    return await vision.capture();
+    return await vision.capture(options);
   } finally {
     flags.reading = false;
     redraw();
@@ -168,7 +168,7 @@ const agentFor = (status) => (status.agent
   : null);
 
 const ports = {
-  capture: () => readForAnswer(),
+  capture: (options) => readForAnswer(options),
   countTablets: null, // set when the server has a strip model configured
   agent: null, // set when the server has the conversation agent (Sarvam's model) switched on
   say: async (text, lang, onStart) => {
@@ -214,9 +214,10 @@ const assistant = createAssistant(ports);
 
 async function hear(utterance) {
   const started = performance.now();
+  takeCallStats(); // each turn counts its own calls
   try {
     await assistant.hear(utterance);
-    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { heard: utterance.text, lang: utterance.sttLang } });
+    log({ stage: 'turn', outcome: 'ok', durationMs: Math.round(performance.now() - started), detail: { heard: utterance.text, lang: utterance.sttLang, calls: takeCallStats() } });
   } catch (error) {
     log({ stage: 'turn', outcome: 'error', code: error.name, detail: { heard: utterance.text } });
     console.error(error);

@@ -14,6 +14,7 @@ import { cueFor, isHazy } from './guidance.js';
 import { normalise, emptyReading, mergeReading, withModelReading } from './label.js';
 import { blankView } from './contract.js';
 
+const MAX_CLOUD_READS = 3; // cloud label reads in one read loop
 const CLEAN_MS = 5000; // spend this long cleaning frames before asking the user to move anything
 const CLEAN_KNOWN_MS = 17000; // longer once the name or expiry is read: the strip is clearly in view (D14)
 const MOVE_WAIT_MS = 3000; // time to move the medicine before the next read
@@ -172,7 +173,7 @@ function saidTaken(text) {
 
 const DIALOG_SIZE = 12; // turns of the conversation the agent sees
 // Not reworded: a countdown timed to the camera, and replies that are already someone's own words.
-const PLAIN = new Set(['photo.countdown', 'cloud.text', 'settings.sample', 'torch.unavailable']);
+const PLAIN = new Set(['photo.countdown', 'cloud.text', 'settings.sample', 'torch.unavailable', 'look.still']);
 
 export function createAssistant(ports, { lang = 'en' } = {}) {
   const state = {
@@ -223,10 +224,11 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   // What is said, in the model's words when the agent is available. The rules' draft is kept when the model
   // cannot be reached or changes a fact. Dosage and safety answers, and sentences that are only safety
   // sentences, are never sent: they are spoken exactly as the rules give them.
-  async function words(segments, kind = null) {
+  async function words(segments, kind = null, keep = []) {
     const draft = renderSegments(segments, state.lang);
     if (!agentOn() || ['dose', 'safety'].includes(kind) || segments.every((s) => MUST_SAY.has(s.id) || PLAIN.has(s.id))) return draft;
-    const mustSay = segments.filter((s) => MUST_SAY.has(s.id)).map((s) => renderSegments([s], state.lang));
+    // `keep`: sentences spoken word for word as well, such as the offer that ends an answer.
+    const mustSay = segments.filter((s) => MUST_SAY.has(s.id) || keep.includes(s)).map((s) => renderSegments([s], state.lang));
     const mesh = meshOf(state.label?.reading);
     const reply = await ports.agent.word({
       lang: state.lang, text: state.heard.slice(0, 500), draft: draft.slice(0, 1500), mustSay, mesh, history: state.dialog.slice(-DIALOG_SIZE),
@@ -249,11 +251,11 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     show({ screen: 'reading', asked });
   }
 
-  async function capture() {
+  async function capture(options) {
     const started = ports.now();
     try {
       ports.using('label_reading');
-      const result = await ports.capture();
+      const result = await ports.capture(options);
       result.reading = await secondReader(result);
       // Every read adds to what is known about the strip, so a name from the front and an expiry from the back add up.
       const known = remembered();
@@ -306,13 +308,17 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   async function readWithBudget(turn) {
     const started = ports.now();
     let result = await capture();
+    let cloudReads = 1; // the first read of a loop is a cloud read; after MAX_CLOUD_READS the rest read on the device
     const budget = () => (partlyRead(result.reading) ? CLEAN_KNOWN_MS : CLEAN_MS);
     if (!complete(result.reading, today()) && partlyRead(result.reading) && state.stillTurn !== turn && !stale(turn)) {
       state.stillTurn = turn;
       const known = result.reading.name ?? formatDate(result.reading.expiry, state.lang);
       await speak([seg('look.still', { name: known })]);
     }
-    while (!complete(result.reading, today()) && ports.now() - started < budget() && !stale(turn)) result = await capture();
+    while (!complete(result.reading, today()) && ports.now() - started < budget() && !stale(turn)) {
+      result = await capture({ cloud: cloudReads < MAX_CLOUD_READS });
+      cloudReads += 1;
+    }
     return result;
   }
 
@@ -342,19 +348,35 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   const rememberedCount = (label) => (state.label && label.labelId && state.label.reading.labelId === label.labelId ? state.label.count ?? null : null);
 
   // Every answer goes through here: rules first, then screen and speech.
-  async function deliver(draft, label, turn, { asked = null, prefix = [], count = null } = {}) {
+  // What this answer tells, added to a set of told topics.
+  function noteTold(told, draft, label, count) {
+    if (!draft.medicine || !label || draft.shelf) return;
+    if (['all', 'describe'].includes(draft.aspect)) told.add('all');
+    if (['all', 'expiry', 'describe'].includes(draft.aspect) && label.expiry) told.add('expiry');
+    if (draft.aspect === 'count' && count !== null) told.add('count');
+  }
+
+  // The offer that can join this answer's reply: what the medicine is, then the expiry. The count offer has to
+  // wait for the count, so it stays a reply of its own (offerNext).
+  function readyOffer(draft, verdict, label, count) {
+    if (state.risk || state.task || verdict.expired === true || verdict.requiresConfirmation) return null;
+    const told = new Set(state.told);
+    noteTold(told, draft, label, count);
+    const available = { all: Boolean(label?.name), expiry: Boolean(label?.expiry) };
+    return ['all', 'expiry'].find((aspect) => available[aspect] && !told.has(aspect)) ?? null;
+  }
+
+  async function deliver(draft, label, turn, { asked = null, prefix = [], count = null, offering = false } = {}) {
     const announce = draft.medicine && state.switchedTurn === turn; // only on the turn the switch was found
     const verdict = evaluate(announce ? { ...draft, segments: [seg('strip.different'), ...draft.segments] } : draft, label, today());
-    const segments = [...prefix, ...verdict.plan.segments];
-    const text = await words(segments, draft.intent);
+    const offer = offering ? readyOffer(draft, verdict, label, count) : null;
+    const offerSegment = offer ? seg(`confirm.${offer}`) : null;
+    const segments = [...prefix, ...verdict.plan.segments, ...(offerSegment ? [offerSegment] : [])];
+    const text = await words(segments, draft.intent, offerSegment ? [offerSegment] : []);
     if (stale(turn)) return;
     const emergency = draft.aspect === 'emergency';
     state.lastVerdict = verdict;
-    if (draft.medicine && label && !draft.shelf) {
-      if (['all', 'describe'].includes(draft.aspect)) state.told.add('all');
-      if (['all', 'expiry', 'describe'].includes(draft.aspect) && label.expiry) state.told.add('expiry');
-      if (draft.aspect === 'count' && count !== null) state.told.add('count');
-    }
+    noteTold(state.told, draft, label, count);
     state.followUp = ['scene', 'general'].includes(draft.intent) ? draft.intent : null;
     const earlier = state.risk;
     const tone = emergency ? 'emergency' : verdict.expired === true ? 'warn' : 'ok';
@@ -366,8 +388,9 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       // A new dosage or expiry answer starts its own check and drops the older one.
       state.risk = { text: renderSegments(verdict.plan.segments, state.lang), view: { ...state.view }, name: label?.name ?? null, asked: false, reasked: false };
     }
+    if (offer) state.offer = { aspect: offer, friendly: true }; // so a "yes" to the offer is understood
     const result = await sayText(text);
-    if (stale(turn) || result === 'cancelled' || !state.risk) return;
+    if (stale(turn) || result === 'cancelled' || !state.risk) return { offered: Boolean(offer) };
     // Nothing is added to an emergency or an "I feel unwell" answer; an older check waits for the next one.
     const urgent = ['emergency', 'unwell'].includes(draft.aspect);
     if (verdict.requiresConfirmation) await askRisk(turn);
@@ -392,7 +415,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       if (state.memory.length > MEMORY_SIZE) state.memory.shift();
     }
     countInBackground();
-    await deliver(draft, label, turn, ctx);
+    const delivered = await deliver(draft, label, turn, { ...ctx, offering: true });
+    if (delivered?.offered) return;
     return offerNext(label, turn);
   }
 

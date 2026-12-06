@@ -55,19 +55,19 @@ export function createVision(camera, { textReader = () => 'device' } = {}) {
 
   // One read at a time: the OCR engine is shared.
   let queue = Promise.resolve();
-  const capture = () => {
-    const next = queue.then(readLabel);
+  const capture = (options) => {
+    const next = queue.then(() => readLabel(options));
     queue = next.catch(() => {});
     return next;
   };
 
-  async function readLabel() {
+  async function readLabel({ cloud = true } = {}) {
     const frames = await camera.grabFrames();
     if (!frames.length) {
       return { reading: { ...emptyReading(), lines: [], frame: { width: 1, height: 1 } }, quality: { sharpness: 0, contrast: 0, brightness: 0, motion: 0 } };
     }
     const size = { width: frames[0].width, height: frames[0].height };
-    const chosen = textReader();
+    const chosen = cloud ? textReader() : 'device'; // cloud: false is the read loop's cap (fewer-calls-core-flow)
     const colour = chosen !== 'device' ? frames.map((f) => ({ ...f, data: new Uint8ClampedArray(f.data) })) : null; // the worker takes the originals
     const cleaned = await clean(frames);
     // Text readers, swappable: each gives { lines, reading } or null. Cloud Vision reads the colour frames in any

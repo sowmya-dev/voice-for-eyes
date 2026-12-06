@@ -14,7 +14,7 @@ The system SHALL run, on every pull request and every push to `main`, the backen
 
 #### Scenario: Vulnerabilities checked
 - **WHEN** a pull request is opened or updated
-- **THEN** CodeQL scans the code, and a dependency review fails the check on a newly added dependency with a known high-severity vulnerability
+- **THEN** CodeQL scans the code
 
 #### Scenario: Images build
 - **WHEN** a pull request is opened or updated

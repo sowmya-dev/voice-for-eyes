@@ -4,7 +4,7 @@
 Nothing checks a pull request or builds a release. Tests, vulnerability checks and the Docker build are run by hand.
 
 ## What Changes
-- GitHub Actions checks on every pull request and push to `main`: tests, vulnerability checks (CodeQL, dependency review), Docker builds.
+- GitHub Actions checks on every pull request and push to `main`: tests, vulnerability checks (CodeQL), Docker builds.
 - Dependabot updates for vulnerable or old dependencies.
 - After a merge to `main`: push both images to GitHub's container registry and publish a GitHub Release with the Docker Compose file that runs them.
 

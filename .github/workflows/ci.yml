@@ -65,16 +65,6 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
-  dependency-review:
-    # Compares the dependencies of the pull request with the base: only a pull request has a base.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-
   images:
     runs-on: ubuntu-latest
     steps:

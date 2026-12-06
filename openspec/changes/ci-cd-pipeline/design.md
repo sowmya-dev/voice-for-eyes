@@ -1,7 +1,7 @@
 # Design: ci-cd-pipeline
 
 ## Context
-The repo is public on GitHub (`main` is the default branch), so CodeQL, dependency review and Dependabot are free. The images are built from `Dockerfile` (web, context `.`) and `backend/Dockerfile` (context `./backend`); `docker-compose.yml` builds both. Tests: `cd backend && pytest`, `cd web && npm test`, `node openspec/check-rules.js`. See [`proposal.md`](proposal.md).
+The repo is public on GitHub (`main` is the default branch), so CodeQL and Dependabot are free. The images are built from `Dockerfile` (web, context `.`) and `backend/Dockerfile` (context `./backend`); `docker-compose.yml` builds both. Tests: `cd backend && pytest`, `cd web && npm test`, `node openspec/check-rules.js`. See [`proposal.md`](proposal.md).
 
 ## Design decisions
 All Agreed (user, 2026-12-06: "add a CI/CD pipeline that makes use of Github's existing native functionality").
@@ -13,8 +13,8 @@ All Agreed (user, 2026-12-06: "add a CI/CD pipeline that makes use of Github's e
 
 ### 2. Vulnerability checks with GitHub's own tools
 - **Status:** Agreed
-- **Plain English:** CodeQL reads the Python and JavaScript for security bugs; dependency review blocks a pull request that adds a dependency with a known high-severity advisory. Both are GitHub's.
-- **Pseudo-technical:** `jobs: codeql (github/codeql-action init+analyze, languages python, javascript-typescript; permissions security-events: write), dependency-review (actions/dependency-review-action, fail-on-severity: high, pull_request only)`
+- **Plain English:** CodeQL reads the Python and JavaScript for security bugs. It is GitHub's.
+- **Pseudo-technical:** `jobs: codeql (github/codeql-action init+analyze, languages python, javascript-typescript; permissions security-events: write)`
 
 ### 3. Images are built on every change, pushed only on main
 - **Status:** Agreed
@@ -33,7 +33,7 @@ All Agreed (user, 2026-12-06: "add a CI/CD pipeline that makes use of Github's e
 
 ## High-level architecture flow
 ```text
-pull request -> ci.yml: backend | web | rules | codeql | dependency-review | images (no push) -> status on the PR
+pull request -> ci.yml: backend | web | rules | codeql | images (no push) -> status on the PR
 merge to main -> release.yml calls ci.yml, which passes -> release.yml: push web + backend images to ghcr.io -> GitHub Release with compose file
 weekly -> Dependabot pull requests
 ```
@@ -59,7 +59,7 @@ None.
 None.
 
 ## Open decisions
-- **Enabling GitHub's alerts.** Dependabot alerts, secret scanning and the dependency graph are repository settings; dependency review needs the dependency graph on. Recommendation: check Settings > Code security before the first run.
+- **Enabling GitHub's alerts.** Dependabot alerts, secret scanning and the dependency graph are repository settings. Dependency review was dropped (it needs the dependency graph on); add it back once the graph is enabled.
 - **Release numbering.** `v<run_number>` is a build number, not semver. Recommendation: keep until releases need meaning.
 - **Images are private in GHCR** until the package is made public in its settings.
 

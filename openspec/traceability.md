@@ -176,5 +176,6 @@ Decision on 2026-11-28, not in the problem statement.
 | Flip and photo screens are steps within the 3 attempts (export said no limit) | ui-screens: Retry screens within 3 attempts; failure-recovery: Retry limit for an unreadable label |
 | Cut-off expiry: say so and ask someone to check, no retries (replaces the prompt's blur steps for this case) | failure-recovery: Cut strip |
 | A 5-second "Key not set to perform {operation}" banner from the top whenever a step runs without its key; one combined banner; screen readers announce it, the app's voice does not (user, 2026-11-30) | missing-key-banner: Key status, Missing key banner |
+| One shared client per outside service (singleton), a label-read time limit, early stop for the device reader's quarter turns, optional recheck of a service found down (user, 2026-12-06; issue #5 section 3) | shared-clients-and-timeouts: One client per service for the app's life, Label read time limit, Device reading stops early, Recheck of a service found down |
 
 Reading prescriptions is out of scope for now and may be developed later.

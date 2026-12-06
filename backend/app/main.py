@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from . import agent, cloud, health, logs, ocr, speech, strips, tts
+from .clients import close_all
 from .config import env, log
 from .agent import conversation
 from .guard import from_this_site
@@ -30,9 +31,11 @@ from .strips import POCKET_DETECTORS, pocket_detector
 @asynccontextmanager
 async def lifespan(_app):
     # Once per container start, in the background: the app answers at once, whatever the services do.
-    task = asyncio.create_task(health.run_checks())
+    tasks = [asyncio.create_task(health.run_checks()), asyncio.create_task(health.recheck_loop())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
+    await close_all()
 
 
 app = FastAPI(title="Voice for Eyes", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)

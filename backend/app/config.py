@@ -40,6 +40,21 @@ def pick(setting: str, registry: dict, off: str, default: str) -> str:
     return name
 
 
+def seconds(setting: str, default: float) -> float:
+    """A setting in seconds above 0, or the default (logged once when the setting is not that)."""
+    raw = env(setting)
+    try:
+        value = float(raw) if raw else default
+        if value > 0:
+            return value
+    except ValueError:
+        pass
+    if (setting, raw) not in warned:
+        warned.add((setting, raw))
+        log.warning("%s=%s is not a number of seconds above 0; using %s", setting, raw, default)
+    return default
+
+
 def flow(name: str, **fields) -> None:
     """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds."""
     log.info("flow=%s %s", name, json.dumps(fields, ensure_ascii=False, default=str))

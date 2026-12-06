@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, health, main, ocr, strips, tts
+from app.clients import HttpClient
 
 KEYS = {"roboflow": "ROBOFLOW_PRIVATE_API_KEY", "google": "GOOGLE_CLOUD_VISION_API_KEY", "sarvam": "SARVAM_API_KEY"}
 SECRET = "secret-key-7731"
@@ -127,20 +128,11 @@ def test_google_check_reads_one_tiny_image_with_the_key_in_a_header(monkeypatch)
     seen = {}
 
     class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *args):
-            return False
-
         async def post(self, url, json, headers):
             seen.update(url=url, body=json, headers=headers)
             return httpx.Response(200, json={"responses": [{}]}, request=httpx.Request("POST", url))
 
-    monkeypatch.setattr(health.httpx, "AsyncClient", FakeClient)
+    HttpClient.use(FakeClient())
     asyncio.run(health.check_google(SECRET))
     assert seen["url"] == ocr.VISION_URL and seen["headers"] == {"X-Goog-Api-Key": SECRET}
     assert seen["body"]["requests"][0]["image"]["content"] == health.BLANK_PNG and SECRET not in seen["url"]

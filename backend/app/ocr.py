@@ -2,12 +2,12 @@
 import math
 from collections import deque
 
-import httpx
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import health
+from .clients import HttpClient
 from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of
 from .guard import too_many_calls
 
@@ -27,8 +27,7 @@ async def ask_vision(key: str, images: list[str]) -> list[dict]:
     """Document text detection on each image. The key goes in a header, never in a URL."""
     body = {"requests": [{"image": {"content": image}, "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
                           "imageContext": {"languageHints": ["en"]}} for image in images]}
-    async with httpx.AsyncClient(timeout=VISION_TIMEOUT_S) as client:
-        reply = await client.post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key})
+    reply = await HttpClient.get().post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key}, timeout=VISION_TIMEOUT_S)
     reply.raise_for_status()
     return reply.json().get("responses", [])
 

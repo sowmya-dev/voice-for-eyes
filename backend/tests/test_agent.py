@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import agent, main
+from app.clients import HttpClient
 
 client = TestClient(main.app)
 
@@ -232,20 +233,11 @@ def test_the_key_goes_only_in_the_header(monkeypatch):
     seen = {}
 
     class FakeClient:
-        def __init__(self, timeout):
-            seen["timeout"] = timeout
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def post(self, url, headers, json):
-            seen.update(url=url, headers=headers, body=json)
+        async def post(self, url, headers, json, timeout):
+            seen.update(url=url, headers=headers, body=json, timeout=timeout)
             return httpx.Response(200, json={"choices": [{"message": TOOL_REPLY}]}, request=httpx.Request("POST", url))
 
-    monkeypatch.setattr(agent.httpx, "AsyncClient", FakeClient)
+    HttpClient.use(FakeClient())
     assert decide()["action"]["name"] == "read_medicine"
     assert seen["url"] == agent.SARVAM_CHAT_URL and seen["headers"] == {"api-subscription-key": "secret-key"}
     assert seen["body"]["model"] == "sarvam-105b-conversations" and seen["timeout"] == agent.AGENT_TIMEOUT_S

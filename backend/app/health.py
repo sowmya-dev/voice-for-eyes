@@ -6,7 +6,8 @@ import time
 
 import httpx
 
-from .config import env, log, pick, warned
+from .clients import HttpClient, SarvamClient
+from .config import env, log, pick, seconds, warned
 
 SERVICES = ("roboflow", "google", "sarvam")
 KEYS = {"roboflow": "ROBOFLOW_PRIVATE_API_KEY", "google": "GOOGLE_CLOUD_VISION_API_KEY", "sarvam": "SARVAM_API_KEY"}
@@ -30,37 +31,23 @@ def states() -> dict:
 
 
 def timeout_s() -> float:
-    raw = env("HEALTH_CHECK_TIMEOUT_S")
-    try:
-        value = float(raw) if raw else DEFAULT_TIMEOUT_S
-        if value > 0:
-            return value
-    except ValueError:
-        pass
-    if ("HEALTH_CHECK_TIMEOUT_S", raw) not in warned:
-        warned.add(("HEALTH_CHECK_TIMEOUT_S", raw))
-        log.warning("HEALTH_CHECK_TIMEOUT_S=%s is not a number of seconds above 0; using %s", raw, DEFAULT_TIMEOUT_S)
-    return DEFAULT_TIMEOUT_S
+    return seconds("HEALTH_CHECK_TIMEOUT_S", DEFAULT_TIMEOUT_S)
 
 
 async def check_roboflow(key: str) -> None:
     # Roboflow takes its key only in the URL, so the URL is never logged (httpx logs warnings only).
-    async with httpx.AsyncClient() as client:
-        (await client.get(ROBOFLOW_URL, params={"api_key": key})).raise_for_status()
+    (await HttpClient.get().get(ROBOFLOW_URL, params={"api_key": key})).raise_for_status()
 
 
 async def check_google(key: str) -> None:
     from .ocr import VISION_URL
 
     body = {"requests": [{"image": {"content": BLANK_PNG}, "features": [{"type": "TEXT_DETECTION"}]}]}
-    async with httpx.AsyncClient() as client:
-        (await client.post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key})).raise_for_status()
+    (await HttpClient.get().post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key})).raise_for_status()
 
 
 async def check_sarvam(key: str) -> None:
-    from sarvamai import AsyncSarvamAI
-
-    await AsyncSarvamAI(api_subscription_key=key).text.identify_language(input="hello")
+    await SarvamClient.get(key).text.identify_language(input="hello")
 
 
 CHECKS = {"roboflow": check_roboflow, "google": check_google, "sarvam": check_sarvam}
@@ -86,6 +73,12 @@ async def check(service: str, policy: str, timeout: float) -> dict:
     return {**result, "ms": round((time.monotonic() - started) * 1000)}
 
 
+def record(service: str, result: dict, recheck: bool = False) -> None:
+    health[service] = result
+    line = "health service=%s state=%s code=%s ms=%s" + (" recheck=true" if recheck else "")
+    (log.warning if result["state"] == "down" else log.info)(line, service, result["state"], result.get("code", "-"), result.get("ms", "-"))
+
+
 async def run_checks() -> None:
     """One round. Never raises: the app runs whatever the services do."""
     policy = pick("HEALTH_CHECK_POLICY", POLICIES, "off", "live")
@@ -95,8 +88,31 @@ async def run_checks() -> None:
     timeout = timeout_s()
     results = await asyncio.gather(*(check(s, policy, timeout) for s in SERVICES))
     for service, result in zip(SERVICES, results):
-        health[service] = result
-        line = "health service=%s state=%s code=%s ms=%s"
-        (log.warning if result["state"] == "down" else log.info)(line, service, result["state"], result.get("code", "-"), result.get("ms", "-"))
+        record(service, result)
     counts = {state: sum(r["state"] == state for r in results) for state in ("ok", "down", "not_set", "unchecked")}
     log.info("health round policy=%s ok=%d down=%d not_set=%d unchecked=%d", policy, *counts.values())
+
+
+def recheck_minutes() -> float | None:
+    """HEALTH_RECHECK_MINUTES: unset, or not a number above 0, means a service found down stays down until restart."""
+    raw = env("HEALTH_RECHECK_MINUTES")
+    try:
+        if raw and float(raw) > 0:
+            return float(raw)
+    except ValueError:
+        pass
+    if raw and ("HEALTH_RECHECK_MINUTES", raw) not in warned:
+        warned.add(("HEALTH_RECHECK_MINUTES", raw))
+        log.warning("HEALTH_RECHECK_MINUTES=%s is not a number of minutes above 0; services found down stay down", raw)
+    return None
+
+
+async def recheck_loop() -> None:
+    """Off unless HEALTH_RECHECK_MINUTES is set. Then, each interval, only the services that are down are checked again."""
+    minutes = recheck_minutes()
+    if minutes is None or pick("HEALTH_CHECK_POLICY", POLICIES, "off", "live") != "live":
+        return
+    while True:
+        await asyncio.sleep(minutes * 60)
+        for service in [s for s in SERVICES if is_down(s)]:
+            record(service, await check(service, "live", timeout_s()), recheck=True)

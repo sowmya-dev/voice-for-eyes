@@ -97,7 +97,7 @@ def test_the_voice_settings_that_passed_the_strength_check(monkeypatch):
             return type("Reply", (), {"audios": ["AAAA"]})()
 
     class FakeClient:
-        def __init__(self, api_subscription_key):
+        def __init__(self, api_subscription_key, **_):
             self.text_to_speech = FakeSpeech()
 
     monkeypatch.setattr(sarvamai, "AsyncSarvamAI", FakeClient)

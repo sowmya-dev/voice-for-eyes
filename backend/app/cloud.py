@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from .clients import HttpClient
 from .config import LANGUAGE_NAMES, MAX_IMAGE_CHARS, env, flow, log, size_of
 from .guard import too_many_calls
 
@@ -31,9 +32,8 @@ class CloudRequest(BaseModel):
 
 
 async def ask_openrouter(key: str, model: str, messages: list) -> tuple[int, str | None]:
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.post(OPENROUTER_URL, headers={"Authorization": f"Bearer {key}"},
-                                     json={"model": model, "messages": messages, "max_tokens": 600})
+    response = await HttpClient.get().post(OPENROUTER_URL, headers={"Authorization": f"Bearer {key}"}, timeout=20,
+                                           json={"model": model, "messages": messages, "max_tokens": 600})
     if response.status_code != 200:
         return response.status_code, None
     choices = response.json().get("choices") or [{}]

@@ -4,6 +4,7 @@ import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from .clients import SarvamClient
 from .config import env, flow, log
 from .guard import from_this_site
 
@@ -16,9 +17,7 @@ MAX_AUDIO_CHARS = 64_000  # one base64 audio frame
 
 
 def connect_sarvam(key: str, **options):
-    from sarvamai import AsyncSarvamAI
-
-    return AsyncSarvamAI(api_subscription_key=key).speech_to_text_realtime_streaming.connect(**options)
+    return SarvamClient.get(key).speech_to_text_realtime_streaming.connect(**options)  # one stream per session
 
 
 async def fatal(socket: WebSocket, code: str, message: str) -> None:
@@ -43,9 +42,7 @@ async def from_browser(socket: WebSocket, upstream) -> None:
 async def identify_base_language(key: str, text: str) -> dict:
     """Automatic recognition writes Telugu, Hindi and Kannada speech in English letters and labels it en-IN,
     so the base language is identified from the words, and English letters are turned into that language's script."""
-    from sarvamai import AsyncSarvamAI
-
-    text_api = AsyncSarvamAI(api_subscription_key=key).text
+    text_api = SarvamClient.get(key).text
     found = await text_api.identify_language(input=text)
     if found.language_code not in BASE_LANGUAGES:
         return {}  # no reply text in the app for it: the session language stays

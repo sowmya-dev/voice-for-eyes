@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import health
+from .clients import SarvamClient
 from .config import env, flow, log, size_of
 from .guard import too_many_calls
 
@@ -25,9 +26,7 @@ class TtsRequest(BaseModel):
 
 
 async def ask_sarvam_tts(key: str, text: str, language_code: str, pace: float) -> list[str]:
-    from sarvamai import AsyncSarvamAI
-
-    reply = await AsyncSarvamAI(api_subscription_key=key).text_to_speech.convert(
+    reply = await SarvamClient.get(key).text_to_speech.convert(
         # These settings passed a round-trip check of tablet strengths; bulbul:v4-flash did not.
         text=text, language_code=language_code, model="bulbul:v3", speaker="shubh", enable_preprocessing=True, pace=pace,
         speech_sample_rate=24000, request_options={"timeout_in_seconds": 8, "max_retries": 0})

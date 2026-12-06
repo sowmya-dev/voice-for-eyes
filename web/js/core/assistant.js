@@ -171,7 +171,9 @@ function saidTaken(text) {
   return seg('more.said_some');
 }
 
-const DIALOG_SIZE = 12; // turns of the conversation the agent sees
+const DIALOG_SIZE = 12; // turns of the conversation the agent sees when deciding
+const WORD_HISTORY = 4; // and when wording a reply: the draft carries the facts
+const CLOUD_HISTORY = 4; // cloud questions and answers kept per task
 // Not reworded: a countdown timed to the camera, and replies that are already someone's own words.
 const PLAIN = new Set(['photo.countdown', 'cloud.text', 'settings.sample', 'torch.unavailable', 'look.still']);
 
@@ -231,7 +233,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     const mustSay = segments.filter((s) => MUST_SAY.has(s.id) || keep.includes(s)).map((s) => renderSegments([s], state.lang));
     const mesh = meshOf(state.label?.reading);
     const reply = await ports.agent.word({
-      lang: state.lang, text: state.heard.slice(0, 500), draft: draft.slice(0, 1500), mustSay, mesh, history: state.dialog.slice(-DIALOG_SIZE),
+      lang: state.lang, text: state.heard.slice(0, 500), draft: draft.slice(0, 1500), mustSay, mesh, history: state.dialog.slice(-WORD_HISTORY),
     });
     if (!reply) state.agentDownTurn = state.turn;
     const allowed = numbers(mesh.join(' '));
@@ -706,13 +708,14 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (status.enabled && status.keyConfigured && status.online) {
       const reply = await ports.cloud({
         task: intent.name, lang: state.lang, text: ctx.text, image: intent.name === 'scene',
-        history: state.cloudHistory[intent.name].slice(-4), // never medicine questions
+        history: [...state.cloudHistory[intent.name]], // a copy; never medicine questions
       });
       if (stale(turn)) return;
       if (reply.text && isMedicalAdvice(reply.text)) segment = seg('cloud.blocked');
       else if (reply.text) {
         segment = seg('cloud.text', { text: reply.text });
         state.cloudHistory[intent.name].push({ question: ctx.text, answer: reply.text });
+        if (state.cloudHistory[intent.name].length > CLOUD_HISTORY) state.cloudHistory[intent.name].shift();
       }
     }
     return deliver({ intent: intent.name, aspect: null, medicine: false, segments: [segment] }, null, turn, ctx);

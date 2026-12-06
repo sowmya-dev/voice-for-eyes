@@ -118,3 +118,24 @@ test('No offer: an expired warning, and an answer that starts a risk check', asy
   await dose.hear('What is the dosage?');
   assert.ok(!dose.said.some((s) => s.text.includes(OFFER_WHAT)), dose.text());
 });
+
+// agent-context-and-caching
+const chat = async (t, n) => { for (let i = 0; i < n; i += 1) await t.hear(i % 2 ? 'thanks' : 'hello'); };
+const talkAgent = { decide: async (r) => (r.text === 'What is this tablet?' ? { action: { name: 'read_medicine', args: { topic: 'identify' } } } : { say: 'Hi there.' }), word: async (r) => ({ say: r.draft }) };
+
+test('Wording history: 12 turns of conversation, 4 go to the wording call and all 12 to deciding', async () => {
+  const t = setup({ agent: talkAgent });
+  await chat(t, 8);
+  await t.hear('What is this tablet?');
+  const word = t.agentRequests.filter((r) => r.mode === 'word').at(-1);
+  const decide = t.agentRequests.filter((r) => r.mode === 'decide').at(-1);
+  assert.ok(word.history.length <= 4, `word got ${word.history.length}`);
+  assert.equal(decide.history.length, 12);
+});
+
+test('Capped: the stored cloud history keeps the last 4 pairs', async () => {
+  const sent = [];
+  const t = setup({ cloudState: { enabled: true, keyConfigured: true, online: true }, cloud: (r) => { sent.push(r.history.length); return { text: `Answer ${sent.length}.` }; } });
+  for (let i = 0; i < 6; i += 1) await t.hear('What is around me?');
+  assert.deepEqual(sent, [0, 1, 2, 3, 4, 4]);
+});

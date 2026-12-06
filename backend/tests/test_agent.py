@@ -242,3 +242,28 @@ def test_the_key_goes_only_in_the_header(monkeypatch):
     assert seen["url"] == agent.SARVAM_CHAT_URL and seen["headers"] == {"api-subscription-key": "secret-key"}
     assert seen["body"]["model"] == "sarvam-105b-conversations" and seen["timeout"] == agent.AGENT_TIMEOUT_S
     assert "secret-key" not in json.dumps(seen["body"])
+
+
+# ---------- agent-context-and-caching ----------
+def request(mode, text, history=(), **extra):
+    return agent.AgentRequest(mode=mode, lang="en", text=text, draft="The expiry is on May 2030.",
+                              history=[{"role": "user", "text": h} for h in history], **extra)
+
+
+def test_same_prefix_for_two_decide_requests():
+    a = agent.decide_messages(request("decide", "when does it expire"))
+    b = agent.decide_messages(request("decide", "what is it", history=["hello"], waitingFor="offer", offer="all"))
+    assert a[0] == b[0]  # the system prompt, byte for byte
+    assert json.dumps(agent.tool_schemas()) == json.dumps(agent.tool_schemas())
+
+
+def test_changing_parts_come_after_the_fixed_parts():
+    for build, mode in ((agent.decide_messages, "decide"), (agent.word_messages, "word")):
+        messages = build(request(mode, "hi", history=["one", "two"]))
+        assert messages[0]["role"] == "system" and messages[0]["content"].startswith("You are Voice for Eyes")
+        assert [m["content"] for m in messages[-3:-1]] == ["one", "two"] and messages[-1]["role"] == "user"
+        assert "hi" in messages[-1]["content"]  # the user's words are the very last message
+
+
+def test_the_tool_list_is_built_once():
+    assert agent.tool_schemas() is agent.tool_schemas()

@@ -3,6 +3,7 @@ or reads label text (label)."""
 import json
 import re
 from collections import deque
+from functools import cache
 from typing import Annotated, Literal
 
 import httpx
@@ -142,6 +143,7 @@ def conversation() -> str:
     return name if name == "rules" or (env("SARVAM_API_KEY") and not health.is_down("sarvam")) else "rules"
 
 
+@cache  # the actions never change while the app runs
 def tool_schemas() -> list:
     def param(values):
         return {"type": "string", "enum": values} if values else {"type": "string", "maxLength": 500}

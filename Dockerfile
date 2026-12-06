@@ -1,5 +1,5 @@
 # Build the web app (bundled OpenCV, OCR models, fonts), then serve it with nginx on port 3000.
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund

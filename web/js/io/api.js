@@ -24,9 +24,12 @@ async function post(path, body, timeoutMs) {
 
 export const postCloud = (request) => post('/api/cloud', request, 30000);
 
+// How long the browser waits for the agent: a little past the server's own limit (4 s to decide or word, 10 s to read a label).
+export const agentWaitMs = (mode) => (mode === 'label' ? 12000 : 4500);
+
 // The conversation agent: the model's decision or its wording. Null means the app uses its own rules and sentences.
 export async function postAgent(request) {
-  const result = await post('/api/agent', request, 4500);
+  const result = await post('/api/agent', request, agentWaitMs(request.mode));
   return result.error ? null : result;
 }
 

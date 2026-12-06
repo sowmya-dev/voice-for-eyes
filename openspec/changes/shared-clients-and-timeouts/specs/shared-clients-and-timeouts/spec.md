@@ -39,6 +39,10 @@ The system SHALL give the language-model label read its own time limit, separate
 - **WHEN** a label read passes its limit
 - **THEN** the Docker log has one line naming a label timeout and how long it waited
 
+#### Scenario: Browser waits as long as the server
+- **WHEN** the browser sends a label read to the agent
+- **THEN** it waits longer than the server's label limit, and no longer than 4.5 seconds for a decide or word call
+
 #### Scenario: Fallback unchanged
 - **WHEN** a label read times out
 - **THEN** the reply says the read was unavailable and the browser uses the rules for the text it already read

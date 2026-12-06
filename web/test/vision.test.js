@@ -188,3 +188,10 @@ test('Pockets with and without a pill: the pill_present pockets are the count, w
 test('Only empty pockets: 0 is the count', async () => {
   assert.equal((await countFrames(colourFrames, [0, 1], async () => marked(0, 4))).count, 0);
 });
+
+test('Browser waits as long as the server: a label read longer than a decide or word call', async () => {
+  const { agentWaitMs } = await import('../js/io/api.js');
+  assert.equal(agentWaitMs('decide'), 4500);
+  assert.equal(agentWaitMs('word'), 4500);
+  assert.ok(agentWaitMs('label') > 10000, 'past the 10 s label limit on the server');
+});

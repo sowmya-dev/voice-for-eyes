@@ -5,12 +5,12 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .clients import SarvamClient
-from .config import env, flow, log
+from .config import LANGUAGE_NAMES, env, flow, log
 from .guard import from_this_site
 
 router = APIRouter()
 
-STT_LANGUAGES = {"auto", "en-IN", "hi-IN", "te-IN", "kn-IN"}
+STT_LANGUAGES = {"auto", *(f"{code}-IN" for code in LANGUAGE_NAMES)}
 BASE_LANGUAGES = STT_LANGUAGES - {"auto"}  # languages the app has replies for
 LID_TIMEOUT_S = 2.0  # language identification and transliteration together, before giving up
 MAX_AUDIO_CHARS = 64_000  # one base64 audio frame

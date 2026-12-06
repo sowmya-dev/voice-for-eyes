@@ -77,6 +77,16 @@ class SarvamClient(ServiceClient):
         pass  # its pool is HttpClient's, closed by close_all
 
 
+class RestService:
+    """One outside REST service: its URL and how it takes its key. Calls go through the shared HTTP client."""
+
+    def __init__(self, url: str, auth):
+        self.url, self.auth = url, auth
+
+    async def post(self, key: str, body: dict, timeout: float = 10.0):
+        return await HttpClient.get().post(self.url, json=body, headers=self.auth(key), timeout=timeout)
+
+
 async def close_all() -> None:
     for client in (SarvamClient, HttpClient):  # the one that uses the pool goes first
         await client.close()

@@ -2,7 +2,7 @@
 import json
 import logging
 import os
-from typing import Awaitable, Callable, NamedTuple
+from typing import Awaitable, Callable, Literal, NamedTuple
 
 # Every flow is logged to stdout, the Docker log, with its text: what was heard, label text, replies
 # (platform-and-privacy decision 13). Images and audio appear only as their size; keys never appear.
@@ -12,7 +12,9 @@ log = logging.getLogger("voai")
 
 
 MAX_IMAGE_CHARS = 4_000_000
+# The one list of languages on the server; web/js/core/language.js has the browser's (a test keeps them equal).
 LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "te": "Telugu", "kn": "Kannada"}
+Language = Literal[tuple(LANGUAGE_NAMES)]  # type: ignore[valid-type]
 
 
 def env(name: str, default: str = "") -> str:

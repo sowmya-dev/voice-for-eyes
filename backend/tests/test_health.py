@@ -128,7 +128,7 @@ def test_google_check_reads_one_tiny_image_with_the_key_in_a_header(monkeypatch)
     seen = {}
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, timeout):
             seen.update(url=url, body=json, headers=headers)
             return httpx.Response(200, json={"responses": [{}]}, request=httpx.Request("POST", url))
 

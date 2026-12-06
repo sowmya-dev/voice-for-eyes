@@ -241,3 +241,47 @@ def test_the_wait_is_cancelled_at_shutdown(monkeypatch):
     with TestClient(main.app) as client:
         client.get("/api/status")  # the loop is now waiting out its 60 minutes
     assert ended == ["cancelled"]
+
+
+# ---------- assistant-structure: Services as small classes ----------
+def test_calls_go_through_the_service_classes(monkeypatch):
+    from app import cloud, ocr
+
+    seen = []
+
+    class Fake:
+        async def post(self, key, body, timeout=10.0):
+            seen.append((key, timeout))
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "responses": []}, request=httpx.Request("POST", "https://x"))
+
+    for module, name in ((agent, "SARVAM_CHAT"), (ocr, "VISION"), (cloud, "OPENROUTER")):
+        monkeypatch.setattr(module, name, Fake())
+    asyncio.run(agent.ask_sarvam("k1", []))
+    asyncio.run(ocr.ask_vision("k2", ["img"]))
+    asyncio.run(cloud.ask_openrouter("k3", "m", []))
+    assert [key for key, _ in seen] == ["k1", "k2", "k3"]
+
+
+def test_the_service_classes_post_with_their_own_key_header_on_the_shared_client():
+    from app.clients import RestService
+
+    seen = {}
+
+    class Pool:
+        async def post(self, url, json, headers, timeout):
+            seen.update(url=url, headers=headers, timeout=timeout)
+            return httpx.Response(200, json={})
+
+    HttpClient.use(Pool())
+    asyncio.run(RestService("https://example.test/x", lambda key: {"X-Key": key}).post("k", {}, timeout=3))
+    assert seen == {"url": "https://example.test/x", "headers": {"X-Key": "k"}, "timeout": 3}
+
+
+def test_one_text_reader_choice(monkeypatch):
+    from app import ocr
+
+    monkeypatch.setenv("GOOGLE_CLOUD_VISION_API_KEY", "k")
+    assert ocr.text_reader() == "google"
+    monkeypatch.setattr(ocr, "configured_reader", lambda: "device")  # the one place the choice is made
+    assert ocr.text_reader() == "device"
+    assert asyncio.run(ocr.read_label(ocr.OcrRequest(images=["a"]))) == {"error": "off"}

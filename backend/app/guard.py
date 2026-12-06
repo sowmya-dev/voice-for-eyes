@@ -1,4 +1,6 @@
-"""Limits on spending the keys: calls per minute, and requests only from this app."""
+"""Limits on spending the keys: calls per minute, and requests only from this app.
+The counters (here and in the route modules) and the health table are kept per process: right with the one
+uvicorn worker the container runs; with more workers each would count and check for itself."""
 import time
 from collections import deque
 from urllib.parse import urlsplit

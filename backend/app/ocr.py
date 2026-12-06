@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import health
-from .clients import HttpClient
+from .clients import RestService
 from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of
 from .guard import too_many_calls
 
@@ -17,6 +17,7 @@ OCR_CALLS_PER_MINUTE = 20  # each call reads up to 2 frames (2 Cloud Vision unit
 ocr_calls: deque = deque()
 VISION_TIMEOUT_S = 10
 VISION_URL = "https://vision.googleapis.com/v1/images:annotate"
+VISION = RestService(VISION_URL, lambda key: {"X-Goog-Api-Key": key})
 
 
 class OcrRequest(BaseModel):
@@ -27,7 +28,7 @@ async def ask_vision(key: str, images: list[str]) -> list[dict]:
     """Document text detection on each image. The key goes in a header, never in a URL."""
     body = {"requests": [{"image": {"content": image}, "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
                           "imageContext": {"languageHints": ["en"]}} for image in images]}
-    reply = await HttpClient.get().post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key}, timeout=VISION_TIMEOUT_S)
+    reply = await VISION.post(key, body, timeout=VISION_TIMEOUT_S)
     reply.raise_for_status()
     return reply.json().get("responses", [])
 
@@ -85,8 +86,13 @@ async def read_text(request: OcrRequest):
     return result
 
 
+def configured_reader() -> str:
+    """The reader named in TEXT_READER (or the default), whether or not it can run now."""
+    return pick("TEXT_READER", TEXT_READERS, "device", "google" if env("GOOGLE_CLOUD_VISION_API_KEY") else "device")
+
+
 async def read_label(request: OcrRequest):
-    name = pick("TEXT_READER", TEXT_READERS, "device", "google" if env("GOOGLE_CLOUD_VISION_API_KEY") else "device")
+    name = configured_reader()
     if name == "device":
         return {"error": "off"}  # the browser reads the label itself
     if problem := TEXT_READERS[name].problem():
@@ -105,7 +111,7 @@ async def read_label(request: OcrRequest):
 
 def text_reader() -> str:
     """TEXT_READER: google (Cloud Vision on the server) or device (PaddleOCR in the browser), as actually usable."""
-    name = pick("TEXT_READER", TEXT_READERS, "device", "google" if env("GOOGLE_CLOUD_VISION_API_KEY") else "device")
+    name = configured_reader()
     return name if name == "device" or TEXT_READERS[name].problem() is None else "device"
 
 

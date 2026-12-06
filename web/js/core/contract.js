@@ -1,5 +1,6 @@
 // The contract between the assistant and the screens. The screens render only what is in a View,
 // so every value on a card comes from the conversation or from the image analysis.
+import { LANGUAGES } from './language.js';
 
 /**
  * @typedef {object} View
@@ -43,7 +44,7 @@ export function checkView(view) {
   const expected = Object.keys(blankView()).sort().join();
   if (Object.keys(view).sort().join() !== expected) problems.push(`keys: ${Object.keys(view).sort().join()}`);
   if (!SCREENS.includes(view.screen)) problems.push('screen');
-  if (!['en', 'hi', 'te', 'kn'].includes(view.lang)) problems.push('lang');
+  if (!Object.keys(LANGUAGES).includes(view.lang)) problems.push('lang');
   if (!['ok', 'warn', 'blur', 'emergency'].includes(view.tone)) problems.push('tone');
   if (view.tiles && Object.keys(view.tiles).sort().join() !== TILE_KEYS.join()) problems.push('tiles');
   if (view.direction && !['left', 'right', 'up', 'down'].includes(view.direction)) problems.push('direction');

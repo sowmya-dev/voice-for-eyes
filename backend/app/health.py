@@ -40,10 +40,10 @@ async def check_roboflow(key: str) -> None:
 
 
 async def check_google(key: str) -> None:
-    from .ocr import VISION_URL
+    from .ocr import VISION
 
     body = {"requests": [{"image": {"content": BLANK_PNG}, "features": [{"type": "TEXT_DETECTION"}]}]}
-    (await HttpClient.get().post(VISION_URL, json=body, headers={"X-Goog-Api-Key": key})).raise_for_status()
+    (await VISION.post(key, body)).raise_for_status()
 
 
 async def check_sarvam(key: str) -> None:

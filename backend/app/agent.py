@@ -11,13 +11,14 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import health
-from .clients import HttpClient
-from .config import LANGUAGE_NAMES, env, flow, log, pick, seconds
+from .clients import RestService
+from .config import LANGUAGE_NAMES, Language, env, flow, log, pick, seconds
 from .guard import too_many_calls
 
 router = APIRouter()
 
 SARVAM_CHAT_URL = "https://api.sarvam.ai/v1/chat/completions"
+SARVAM_CHAT = RestService(SARVAM_CHAT_URL, lambda key: {"api-subscription-key": key})
 AGENT_MODEL = "sarvam-105b-conversations"  # Sarvam's model for voice agents; it runs with reasoning off
 AGENT_TIMEOUT_S = 4.0  # after this the browser uses the keyword rules and fixed sentences
 LABEL_TIMEOUT_S = 10.0  # a label read writes up to 900 tokens, so it gets longer; AGENT_LABEL_TIMEOUT_S changes it
@@ -31,7 +32,7 @@ ACTIONS = {
                                 "nutrition", "warnings", "which_to_take", "took_one", "took_more", "detail", "shelf"]},
     "answer_question": {"answer": ["yes", "no"]},
     "get_help": {"kind": ["emergency", "unwell"]},
-    "set_language": {"language": ["en", "hi", "te", "kn"]},
+    "set_language": {"language": list(LANGUAGE_NAMES)},
     "app_command": {"command": ["start_over", "back", "later", "continue", "take_photo", "open_settings", "next"]},
     "describe_surroundings": {"question": None},
 }
@@ -123,7 +124,7 @@ class AgentTurn(BaseModel):
 class AgentRequest(BaseModel):
     """Only these fields reach Sarvam: no picture, and no label fields when understanding an utterance."""
     mode: Literal["decide", "word", "label"]
-    lang: Literal["en", "hi", "te", "kn"]
+    lang: Language
     text: str = Field(default="", max_length=500)
     waitingFor: Literal["risk", "offer", "more_text", "move_medicine"] | None = None
     offer: Literal["all", "expiry", "count", "dose"] | None = None
@@ -252,8 +253,7 @@ async def ask_sarvam(key: str, messages: list, tools: list | None = None, schema
     if schema:
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": "label", "strict": True, "schema": schema}}
         body["temperature"] = 0.1  # reading, not writing
-    response = await HttpClient.get().post(SARVAM_CHAT_URL, headers={"api-subscription-key": key}, json=body,
-                                           timeout=time_limit(bool(schema)))
+    response = await SARVAM_CHAT.post(key, body, timeout=time_limit(bool(schema)))
     response.raise_for_status()
     return response.json()["choices"][0]["message"]
 

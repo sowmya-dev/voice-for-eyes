@@ -2,6 +2,7 @@
 // reply must pass before it is spoken. Plain functions; the model itself is behind ports.agent.
 import { clean } from './intent.js';
 import { formatDate } from './templates.js';
+import { LANGUAGES } from './language.js';
 
 // Sentences that keep the user safe. They are spoken word for word and in their place, never reworded.
 export const MUST_SAY = new Set([
@@ -10,14 +11,14 @@ export const MUST_SAY = new Set([
   'more.advise', 'took.ack', 'risk.question', 'risk.reask', 'retry.final', 'retry.no_expiry', 'cloud.blocked',
 ]);
 
-const TOPICS = {
+export const TOPICS = {
   identify: ['identify', 'all'], expiry: ['identify', 'expiry'], dosage: ['dose', null], count: ['identify', 'count'],
   composition: ['identify', 'composition'], description: ['identify', 'describe'], read_all: ['identify', 'text'],
   nutrition: ['identify', 'nutrition'], warnings: ['safety', 'warnings'], which_to_take: ['safety', 'which_take'],
   took_one: ['safety', 'took'], took_more: ['safety', 'took_more'], detail: ['identify', 'detail'], shelf: ['identify', 'shelf'],
 };
-const COMMANDS = new Set(['start_over', 'back', 'later', 'continue', 'take_photo', 'open_settings', 'next']);
-const LANGS = new Set(['en', 'hi', 'te', 'kn']);
+export const COMMANDS = new Set(['start_over', 'back', 'later', 'continue', 'take_photo', 'open_settings', 'next']);
+const LANGS = new Set(Object.keys(LANGUAGES));
 
 // The model's action as something the assistant already knows how to do, or null when it is not one.
 export function fromAction(action) {

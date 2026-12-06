@@ -3,14 +3,13 @@ import base64
 import io
 import wave
 from collections import OrderedDict, deque
-from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from . import health
 from .clients import SarvamClient
-from .config import env, flow, log, size_of
+from .config import Language, env, flow, log, size_of
 from .guard import too_many_calls
 
 router = APIRouter()
@@ -23,7 +22,7 @@ tts_cache: OrderedDict = OrderedDict()
 
 class TtsRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2500)
-    lang: Literal["en", "hi", "te", "kn"]
+    lang: Language
     pace: float = Field(default=1.0, ge=0.5, le=2.0)
 
 

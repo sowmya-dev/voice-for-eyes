@@ -15,6 +15,10 @@ With `POCKET_DETECTOR=vlm` the system SHALL count tablets with the OpenRouter vi
 - **WHEN** `POCKET_VLM_MODELS` names two other models
 - **THEN** those two are tried in that order instead of the defaults
 
+#### Scenario: Default model list
+- **WHEN** `POCKET_VLM_MODELS` is not set
+- **THEN** `google/gemini-3-flash-preview` is asked first, then `google/gemma-4-31b-it:free`, then `nvidia/nemotron-3.5-super-vl:free`
+
 #### Scenario: Next model after a failure
 - **WHEN** the first model answers with status 429 or in no usable form and the second answers correctly
 - **THEN** the second model's reading is used
@@ -134,3 +138,26 @@ For each check with this detector the existing `flow=strip` line SHALL also carr
 #### Scenario: Nothing but numbers and names
 - **WHEN** any check is logged
 - **THEN** the line holds no image data, no key and no free text from the model
+
+### Requirement: Count without reading the label
+When the user asks how many tablets there are or are left, the system SHALL count the strip first and SHALL NOT read the name or expiry for that answer. It SHALL read the label only when a detector sees used pockets without how many the strip holds: once, without asking, for the printed pack size, asking to see the printed side only if the total is still unknown. A label already remembered SHALL still be used, so its warnings come first.
+
+#### Scenario: Asked for the count
+- **WHEN** the user asks how many tablets are left and a detector counts 4 in two agreeing frames
+- **THEN** the system says it can see 4 tablets and no label has been read
+
+#### Scenario: Used pockets, pack size printed on the same side
+- **WHEN** the detector sees 3 used pockets and no count, and the one label read finds a pack size of 10
+- **THEN** the system says the strip holds 10, 3 are used and 7 should be left, with no request to the user
+
+#### Scenario: Used pockets, pack size not printed
+- **WHEN** the detector sees 3 used pockets and the one label read finds no pack size
+- **THEN** the system says it can see 3 used and asks once to see the side that says how many the strip holds, reads it, and then answers
+
+#### Scenario: Label already known
+- **WHEN** the label of this strip was read earlier in the session and it has expired
+- **THEN** the expired warning comes first and the count follows, and the label is not read again
+
+#### Scenario: Count not found
+- **WHEN** no count can be accepted
+- **THEN** the reason and the one request are the same as before this requirement

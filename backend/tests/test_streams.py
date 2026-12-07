@@ -5,7 +5,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, guard, health, main, tts
+from app import config, guard, health, logs, main, tts
 
 client = TestClient(main.app)
 SITE = {"origin": "http://testserver"}
@@ -31,6 +31,7 @@ def lines(monkeypatch):
         monkeypatch.setitem(health.health, service, {"state": "unchecked"})
     guard.cloud_calls.clear()
     tts.tts_calls.clear()
+    logs.log_batches.clear()  # test_logging's rate-limit test leaves it full, and /api/log would answer 429
     handler = Lines()
     config.log.addHandler(handler)
     config.log.setLevel(logging.INFO)

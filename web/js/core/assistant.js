@@ -202,6 +202,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     }
     if (stale(turn)) return;
     const seen = counted?.n ?? null;
+    ports.log({ stage: 'count', outcome: counted ? 'ok' : 'error', turnId: state.turn, detail: { count: seen, empty: result?.empty ?? null, strips: result?.strips ?? null } });
     if (counted && state.label) Object.assign(state.label, { count: counted.n, countSegments: counted.segments });
     const failed = result?.strips > 1 ? seg('count.several')
       : result?.empty != null ? seg('count.used_only', { empty: result.empty }) : seg('count.give_up');

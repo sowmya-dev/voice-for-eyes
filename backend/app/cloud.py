@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from .clients import RestService
 from .config import LANGUAGE_NAMES, MAX_IMAGE_CHARS, Language, env, flow, log, size_of
 from .guard import too_many_calls
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -37,7 +38,10 @@ async def ask_openrouter(key: str, model: str, messages: list) -> tuple[int, str
     response = await OPENROUTER.post(key, {"model": model, "messages": messages, "max_tokens": 600}, timeout=20)
     if response.status_code != 200:
         return response.status_code, None
-    choices = response.json().get("choices") or [{}]
+    data = response.json()
+    usage = data.get("usage") or {}
+    note(tokens_in=usage.get("prompt_tokens"), tokens_out=usage.get("completion_tokens"), cost=usage.get("cost"))
+    choices = data.get("choices") or [{}]
     return 200, (choices[0].get("message") or {}).get("content")
 
 
@@ -57,8 +61,9 @@ def build_messages(request: CloudRequest) -> list:
 
 @router.post("/api/cloud")
 async def cloud(request: CloudRequest):
+    m = meter("openrouter")
     result = await ask_cloud(request)
-    flow("cloud", task=request.task, lang=request.lang, text=request.text, history=len(request.history),
+    flow("cloud", meter=m, task=request.task, lang=request.lang, text=request.text, history=len(request.history),
          image_bytes=size_of(request.imageJpeg), reply=result.get("text"), model=result.get("model"), error=result.get("error"))
     return result
 

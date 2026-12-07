@@ -14,6 +14,7 @@ from . import health
 from .clients import RestService
 from .config import LANGUAGE_NAMES, Language, env, flow, log, pick, seconds
 from .guard import too_many_calls
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -255,7 +256,10 @@ async def ask_sarvam(key: str, messages: list, tools: list | None = None, schema
         body["temperature"] = 0.1  # reading, not writing
     response = await SARVAM_CHAT.post(key, body, timeout=time_limit(bool(schema)))
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]
+    data = response.json()
+    usage = data.get("usage") or {}
+    note(tokens_in=usage.get("prompt_tokens"), tokens_out=usage.get("completion_tokens"))
+    return data["choices"][0]["message"]
 
 
 def spoken(content) -> str:
@@ -265,8 +269,9 @@ def spoken(content) -> str:
 
 @router.post("/api/agent")
 async def agent(request: AgentRequest):
+    m = meter("sarvam-chat")
     result = await converse(request)
-    flow("agent", mode=request.mode, lang=request.lang, text=request.text, waitingFor=request.waitingFor, offer=request.offer,
+    flow("agent", meter=m, mode=request.mode, lang=request.lang, text=request.text, waitingFor=request.waitingFor, offer=request.offer,
          draft=request.draft, mustSay=request.mustSay, lines=[line.text for line in request.lines], **result)
     return result
 

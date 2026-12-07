@@ -57,11 +57,53 @@ def seconds(setting: str, default: float) -> float:
     return default
 
 
-def flow(name: str, **fields) -> None:
-    """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds."""
+def flow(name: str, meter=None, **fields) -> None:
+    """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds.
+    With a meter (metrics.py) it also has the time taken, the units billed and the cost; every line has an outcome."""
+    if meter:
+        fields.update(meter.fields())
+    fields.setdefault("outcome", "error" if fields.get("error") else "ok")
     log.info("flow=%s %s", name, json.dumps(fields, ensure_ascii=False, default=str))
 
 
 def size_of(base64_text: str | None) -> int:
     """Bytes in a base64 image or audio, which is logged instead of the data itself."""
     return len(base64_text) * 3 // 4 if base64_text else 0
+
+
+# ---------- log sinks ----------
+def syslog_sink() -> logging.Handler:
+    from logging.handlers import SysLogHandler
+
+    host, _, port = env("LOG_SYSLOG_ADDRESS").partition(":")
+    if not host:
+        raise ValueError("LOG_SYSLOG_ADDRESS is not set")
+    handler = SysLogHandler(address=(host, int(port or 514)))  # UDP
+    handler.setFormatter(logging.Formatter("voai: %(message)s"))
+    return handler
+
+
+# Where log lines go besides stdout, which is the Docker log and always on. A new sink is one more entry here.
+SINKS: dict = {"docker": None, "syslog": syslog_sink}
+
+
+def add_sinks() -> list:
+    """LOG_SINKS names the sinks, comma separated. An unknown name or a sink that cannot be built warns once; a call never fails."""
+    added = []
+    for name in (n.strip() for n in env("LOG_SINKS", "docker").lower().split(",") if n.strip()):
+        if name not in SINKS:
+            if ("LOG_SINKS", name) not in warned:
+                warned.add(("LOG_SINKS", name))
+                log.warning("LOG_SINKS names %s, which is not one of %s; ignored", name, sorted(SINKS))
+        elif SINKS[name]:
+            try:
+                handler = SINKS[name]()
+            except (OSError, ValueError) as error:
+                log.warning("log sink %s failed: %s", name, type(error).__name__)
+                continue
+            log.addHandler(handler)
+            added.append(handler)
+    return added
+
+
+add_sinks()

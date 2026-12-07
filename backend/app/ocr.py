@@ -10,6 +10,7 @@ from . import health
 from .clients import RestService
 from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of
 from .guard import too_many_calls
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -71,6 +72,7 @@ def vision_lines(response: dict) -> dict:
 async def read_with_google(images: list[str]) -> list[dict] | None:
     """Text reader adapter: base64 JPEGs in, one page of lines per image out, or None."""
     responses = await ask_vision(env("GOOGLE_CLOUD_VISION_API_KEY"), images)
+    note(images=len(images))
     if len(responses) != len(images) or any(r.get("error") for r in responses):
         return None
     return [vision_lines(r) for r in responses]
@@ -78,9 +80,10 @@ async def read_with_google(images: list[str]) -> list[dict] | None:
 
 @router.post("/api/ocr")
 async def read_text(request: OcrRequest):
+    m = meter("google-vision")
     result = await read_label(request)
     pages = result.get("pages") if isinstance(result, dict) else None
-    flow("ocr", image_bytes=[size_of(image) for image in request.images],
+    flow("ocr", meter=m, image_bytes=[size_of(image) for image in request.images],
          **({"lines": [[line["text"] for line in page["lines"]] for page in pages]} if pages else
             result if isinstance(result, dict) else {"error": "too_large"}))
     return result

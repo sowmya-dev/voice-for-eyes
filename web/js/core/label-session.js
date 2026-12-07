@@ -1,7 +1,7 @@
 // Reading the label: one camera read, the read loop, a new strip, and counting tablets in the background.
 // Part of the assistant (assistant.js): it shares the assistant's `hub` object (state, ports and the other parts).
 import { formatDate } from './templates.js';
-import { normalise, emptyReading, mergeReading } from './label.js';
+import { normalise, emptyReading, mergeReading, fieldsFound } from './label.js';
 import { seg, complete, partlyRead, countFrom } from './answers.js';
 
 const MAX_CLOUD_READS = 3; // cloud label reads in one read loop
@@ -28,7 +28,7 @@ export function createLabelSession(hub) {
       if (reading.labelId) state.lastLabel = reading;
       if (reading.name) state.shelf.set(normalise(reading.name), state.label);
       ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'ok', turnId: state.turn,
-        detail: { name: reading.name, expiry: reading.expiry, turns: result.turns, readMs: result.readMs, text: (result.lines ?? []).flat().map((l) => l?.text).filter(Boolean).join(' | ') } });
+        detail: { name: reading.name, expiry: reading.expiry, ...fieldsFound(reading), turns: result.turns, readMs: result.readMs, text: (result.lines ?? []).flat().map((l) => l?.text).filter(Boolean).join(' | ') } });
       return { ...result, reading };
     } catch (error) {
       ports.log({ stage: 'label', durationMs: ports.now() - started, outcome: 'error', code: error.name, turnId: state.turn });

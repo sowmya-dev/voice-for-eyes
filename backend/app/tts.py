@@ -11,6 +11,7 @@ from . import health
 from .clients import SarvamClient
 from .config import Language, env, flow, log, size_of
 from .guard import too_many_calls
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -51,9 +52,10 @@ def join_wav(parts: list[str]) -> str:
 @router.post("/api/tts")
 async def speak(request: TtsRequest):
     # The reply text can name a medicine and its printed dosage. It is logged (platform-and-privacy decision 13).
+    m = meter("sarvam-tts")
     kept = (request.text, request.lang, request.pace) in tts_cache
     result = await speak_reply(request)
-    flow("tts", lang=request.lang, pace=request.pace, text=request.text, cached=kept and "audio" in result,
+    flow("tts", meter=m, lang=request.lang, pace=request.pace, text=request.text, cached=kept and "audio" in result,
          **({"audio_bytes": size_of(result["audio"])} if "audio" in result else result))
     return result
 
@@ -72,6 +74,7 @@ async def speak_reply(request: TtsRequest) -> dict:
         return {"error": "rate_limited"}
     try:
         parts = await ask_sarvam_tts(key, request.text, f"{request.lang}-IN", request.pace)
+        note(characters=len(request.text))
         audio = join_wav(parts)
         tts_cache[cache_key] = audio
         while sum(len(a) for a in tts_cache.values()) > TTS_CACHE_BYTES and len(tts_cache) > 1:

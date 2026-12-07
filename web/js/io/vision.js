@@ -143,21 +143,19 @@ export async function countFrames(frames, used, post) {
   const vote = (kind, n) => { if (n != null) votes[kind].set(n, (votes[kind].get(n) ?? 0) + 1); };
   const ranked = (kind) => [...votes[kind].values()].sort((a, b) => b - a);
   const decided = (kind) => { const [top = 0, next = 0] = ranked(kind); return top >= 2 && top > next; };
-  const outOfReach = (kind, left) => { const [top = 0, next = 0] = ranked(kind); return top >= 2 && top > next + left; };
-  const winner = (kind) => (decided(kind) ? [...votes[kind]].sort((a, b) => b[1] - a[1])[0][0] : null);
+    const winner = (kind) => (decided(kind) ? [...votes[kind]].sort((a, b) => b[1] - a[1])[0][0] : null);
   const found = [];
   const order = used.slice(0, FRAMES_ASKED);
-  for (const [i, index] of order.entries()) {
-    const f = await post(frames[index]);
+  // The two sharpest frames are asked together; only if they do not agree are the next two asked, together.
+  const take = (f) => {
     found.push(f);
     // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
     vote('count', Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size));
     vote('empty', f?.empty?.length > 0 || f?.emptyKnown ? f.empty.length : null); // a reader of every pocket can say none are empty
-    if (i === 1) {
-      const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && votes.empty.size === 1 && decided('empty');
-      if (agree || !found.some(sawPockets)) break; // two frames that agree, or two that saw nothing: more would not help
-    } else if (i > 1 && (outOfReach('count', order.length - i - 1) || (votes.count.size === 0 && outOfReach('empty', order.length - i - 1)))) break;
-  }
+  };
+  (await Promise.all(order.slice(0, 2).map((index) => post(frames[index])))).forEach(take);
+  const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && votes.empty.size === 1 && decided('empty');
+  if (!agree && found.some(sawPockets) && order.length > 2) (await Promise.all(order.slice(2).map((index) => post(frames[index])))).forEach(take); // two that saw nothing: more would not help
   const count = winner('count');
   const empty = winner('empty');
   let why = null;

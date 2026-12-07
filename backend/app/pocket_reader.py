@@ -16,12 +16,13 @@ DEFAULT_MODELS = ["google/gemini-3-flash-preview", "google/gemma-4-31b-it:free",
 MODEL_SECONDS, DEADLINE_SECONDS = 12.0, 13.0  # the browser waits 15 s
 PROMPT = (
     "You count tablets in a medicine blister strip for a blind person. Answer with one JSON object and nothing else, in this form: "
-    '{"side": "clear"|"foil"|"none", "strips": int, "rows": int, "cols": int, "pockets": [{"row": int, "col": int, "status": "pill"|"empty"|"unclear"}]}. '
+    '{"side": "clear"|"foil"|"none", "strips": int, "grid": ["PPEU", "PPPP"]}. '
     "side is clear when tablets can be seen through the plastic, foil when only the foil back is seen, none when there is no strip. "
-    "Report every tablet pocket once, by row and column from the top left. A pocket is pill when a tablet or capsule is inside it, empty when it is torn, "
-    "pushed in or clearly has nothing inside. Small blank bumps that never held a tablet are not pockets. If you are not sure about a pocket, mark it unclear; never guess. "
-    "If only the foil back can be seen, report side foil."
+    "grid has one string per row of tablet pockets, from the top, and one letter per pocket, from the left: P when a tablet or capsule is inside it, "
+    "E when it is torn, pushed in or clearly has nothing inside, U when you are not sure (never guess). Every row has the same number of letters. "
+    "Small blank bumps that never held a tablet are not pockets. If only the foil back can be seen, report side foil."
 )
+LETTERS = {"P": "pill", "E": "empty", "U": "unclear"}
 
 
 def vlm_problem() -> str | None:
@@ -49,6 +50,18 @@ def find_json(text: str):
                 break
         start = text.find("{", start + 1)
     return None
+
+
+def from_grid(a: dict | None) -> dict | None:
+    """The short answer form (one string of P, E, U letters per row) read into the pocket list the checks work on.
+    A letter outside P, E, U becomes a status no check accepts (bad_answer); a short row leaves rows x columns unmet (inconsistent)."""
+    if not isinstance(a, dict) or "grid" not in a:
+        return a
+    grid = a["grid"]
+    if not isinstance(grid, list) or not all(isinstance(r, str) for r in grid):
+        return {**a, "pockets": None}
+    return {**{k: v for k, v in a.items() if k != "grid"}, "rows": len(grid), "cols": max(map(len, grid), default=0),
+            "pockets": [{"row": r, "col": c, "status": LETTERS.get(letter, letter)} for r, row in enumerate(grid, 1) for c, letter in enumerate(row, 1)]}
 
 
 def check_answer(a: dict) -> str | None:
@@ -129,7 +142,7 @@ async def read_pockets(image: str) -> dict:
             log.warning("pocket reading failed for one model: %s", type(error).__name__)
             continue
         limited = limited or code == 429
-        answer = find_json(text) if code == 200 else None
+        answer = from_grid(find_json(text)) if code == 200 else None
         if code == 200 and (answer is None or check_answer(answer) == "bad_answer"):
             unusable = True  # no usable form: the next model
             continue

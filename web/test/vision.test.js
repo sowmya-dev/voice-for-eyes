@@ -219,10 +219,10 @@ test('No clear winner: 4, 5, 4, 5 gives no count and says the frames disagree (u
   assert.equal(result.why, 'disagree');
 });
 
-test('Frame with no pockets does not vote: 4, none, 4 gives 4 after three frames', async () => {
+test('Frame with no pockets does not vote: 4, none, 4 gives 4 (the second pair is asked together)', async () => {
   const post = asked(marked(4, 6), pockets(0), marked(4, 6), marked(9, 9));
   assert.equal((await countFrames(fourFrames, [0, 1, 2, 3], post)).count, 4);
-  assert.equal(post.sent.length, 3, 'the third frame puts 4 out of reach');
+  assert.equal(post.sent.length, 4, 'two frames, then the next two together');
 });
 
 test('Too few usable frames: no count, and the model is not asked', async () => {
@@ -262,4 +262,18 @@ test('A reader of every pocket: a zero empty count is voted, so a full strip say
   assert.deepEqual([split.count, split.empty], [4, null], 'frames disagree on empty: the count stands alone');
   const other = await countFrames(colourFrames, [0, 1], async () => pockets(4));
   assert.equal(other.empty, null, 'a detector that does not say zero is not read as zero');
+});
+
+test('Frames asked together: both requests are out before either answer, and the next pair only on a disagreement', async () => {
+  let open = 0, mostOpen = 0;
+  const post = async (f) => { open += 1; mostOpen = Math.max(mostOpen, open); await new Promise((r) => setTimeout(r, 5)); open -= 1; return pockets(4); };
+  assert.equal((await countFrames(colourFrames, [0, 1, 2], post)).count, 4);
+  assert.equal(mostOpen, 2, 'the two sharpest frames together');
+  const sent = [];
+  const split = async (f) => { sent.push(f.i); return pockets(f.i === 0 ? 4 : 5); };
+  assert.equal((await countFrames([...colourFrames, colourFrames[0]], [0, 1, 2, 0], split)).count, null);
+  assert.equal(sent.length, 4, 'a disagreement asks the next two');
+  const agreed = [];
+  await countFrames(colourFrames, [0, 1, 2], async (f) => { agreed.push(f.i); return pockets(4); });
+  assert.equal(agreed.length, 2, 'agreeing frames ask no more');
 });

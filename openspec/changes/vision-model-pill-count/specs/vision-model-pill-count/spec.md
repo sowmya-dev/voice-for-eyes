@@ -40,14 +40,18 @@ With `POCKET_DETECTOR=vlm` the system SHALL count tablets with the OpenRouter vi
 - **THEN** the Roboflow detector is used, as today
 
 ### Requirement: Colour strip preparation
-Before a frame is sent the system SHALL prepare it for counting, in colour: crop and straighten the strip when its outline is found (else keep the whole frame), even out brightness on the lightness channel only, apply a light sharpening, and size the longest side to at most 1024 pixels without enlarging a smaller picture. A frame whose sharpness is below `STRIP_MIN_SHARPNESS` (default 12) SHALL NOT be sent. This SHALL be separate from the label-reading cleanup, which SHALL stay as it is.
+Before a frame is sent the system SHALL prepare it for counting, in colour: even out brightness on the lightness channel only, sharpen lightly, and size the longest side to at most 1024 pixels without enlarging. It SHALL crop and straighten the strip only when `STRIP_CROP` is `on` and an outline is found, and SHALL NOT send a frame whose sharpness is below `STRIP_MIN_SHARPNESS` (default 12). The label-reading cleanup SHALL stay as it is.
 
 #### Scenario: Strip cropped and straightened
-- **WHEN** a frame holds one strip tilted on a plain table
+- **WHEN** `STRIP_CROP` is `on` and a frame holds one strip tilted on a plain table
 - **THEN** the picture sent is the strip, upright, with the table cut away
 
+#### Scenario: Not cropped by default
+- **WHEN** `STRIP_CROP` is not set and a frame holds one strip on a plain table
+- **THEN** the whole frame is prepared and sent, so a patterned background can never be taken for the strip
+
 #### Scenario: No strip outline found
-- **WHEN** no strip outline is found in the frame
+- **WHEN** `STRIP_CROP` is `on` and no strip outline is found in the frame
 - **THEN** the whole frame is prepared and sent
 
 #### Scenario: Colours kept
@@ -75,18 +79,18 @@ Before a frame is sent the system SHALL prepare it for counting, in colour: crop
 - **THEN** it still uses `web/js/io/cleanup.js` and receives no change from this requirement
 
 ### Requirement: Pocket by pocket reading
-The system SHALL instruct the model to answer with one JSON object holding the side shown, the number of strips, the rows and columns of pockets, and each pocket as `pill`, `empty` or `unclear`, at temperature 0. When the answer passes every check in "No guessed count", it SHALL return the common detector result with `count` set to the pockets marked `pill` and one entry per pill and empty pocket.
+The system SHALL instruct the model, at temperature 0, to answer with one short JSON object: the side shown, the number of strips, and one string per row of pockets with a letter per pocket (`P` tablet, `E` empty, `U` unclear). A passing answer (see "No guessed count") SHALL give the common detector result with `count` set to the `P` pockets and one entry per `P` and `E` pocket.
 
 #### Scenario: Clear strip counted
-- **WHEN** the model answers side `clear`, 1 strip, 2 rows, 5 columns, 4 pockets `pill` and 6 `empty`
+- **WHEN** the model answers side `clear`, 1 strip and two rows of 5 letters holding 4 `P` and 6 `E`
 - **THEN** the result has `count` 4, 4 entries in `full`, 6 in `empty` and `strips` 1
 
 #### Scenario: Full strip
-- **WHEN** the model answers 6 rows, 5 columns and 30 pockets `pill`
+- **WHEN** the model answers six rows of `PPPPP`
 - **THEN** the result has `count` 30 and no entry in `empty`
 
 #### Scenario: Last tablet taken
-- **WHEN** the model answers 1 row, 4 columns and 4 pockets `empty`
+- **WHEN** the model answers one row `EEEE`
 - **THEN** the result has `count` 0 and 4 entries in `empty`
 
 #### Scenario: Answer wrapped in text
@@ -98,10 +102,10 @@ The system SHALL instruct the model to answer with one JSON object holding the s
 - **THEN** the browser accepts 4 by its existing vote, with no browser change
 
 ### Requirement: No guessed count
-The system SHALL return no count, and no pocket, when the model marks any pocket `unclear`, sees the foil side, sees no strip or more than one, gives a pocket list that does not match its rows times columns or repeats a pocket, or gives no valid JSON object. `strips` SHALL still carry the number of strips seen.
+The system SHALL return no count, and no pocket, when the model marks any pocket `unclear`, sees the foil side, sees no strip or more than one, gives rows of different lengths, or gives no valid JSON object. `strips` SHALL still carry the number of strips seen.
 
 #### Scenario: One unclear pocket
-- **WHEN** the model marks 9 pockets clearly and 1 `unclear`
+- **WHEN** the model marks 9 pockets clearly and 1 `U`
 - **THEN** the result has no `count`, no entry in `full` or `empty`, and the reason `unclear` is logged
 
 #### Scenario: Foil side
@@ -113,11 +117,11 @@ The system SHALL return no count, and no pocket, when the model marks any pocket
 - **THEN** the result has no `count` and `strips` is 2, so the browser asks to show one strip
 
 #### Scenario: Grid does not add up
-- **WHEN** the model answers 2 rows and 5 columns but lists 9 pockets, or lists the same row and column twice
+- **WHEN** the model answers two rows, one of 5 letters and one of 4
 - **THEN** the result has no `count` and the reason `inconsistent` is logged
 
 #### Scenario: No valid answer
-- **WHEN** the model answers in plain text with no JSON object, or with an object missing a required field
+- **WHEN** the model answers in plain text with no JSON object, with an object missing a required field, or with a letter that is not `P`, `E` or `U`
 - **THEN** the result has no `count` and the reason `bad_answer` is logged
 
 ### Requirement: Vision model reading logged
@@ -193,3 +197,14 @@ When a detector reads every pocket and a count is accepted, the answer SHALL als
 - **WHEN** the language is Hindi, Telugu or Kannada
 - **THEN** the empty sentences are said in that language
 
+
+### Requirement: Frames asked together
+The system SHALL ask the two sharpest frames at the same time and, when they do not agree, the next two at the same time, and SHALL accept a count by the same agreement as before. The answer SHALL NOT wait for one frame before the next is sent.
+
+#### Scenario: Two frames asked together
+- **WHEN** the two sharpest frames are asked for a count
+- **THEN** both requests are sent before either answer is back, and 4 is accepted when both give 4
+
+#### Scenario: Frames disagree
+- **WHEN** the first two frames give 4 and 5
+- **THEN** the next two are asked together and a number is accepted only if at least two frames show it and no other number has as many

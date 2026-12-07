@@ -94,3 +94,26 @@ test('Label read earlier: its warning comes first and the label is not read agai
   assert.match(t.said[0].text, /expired/);
   assert.match(t.text(), /I can see 4 tablets/);
 });
+
+// ---------- switching between counting and the label questions ----------
+test('Count, then the name and the expiry: the label flow runs and the count stays', async () => {
+  const t = setup({ readings: [reading()], counts: [{ count: 4 }] });
+  await t.hear('How many are left?');
+  assert.equal(t.captures(), 0);
+  t.clear();
+  await t.hear('What is the name of this medicine?');
+  assert.equal(t.captures(), 1, 'the label is read now');
+  assert.ok(said(t, /This is Dolo 650/), t.text());
+  assert.equal(t.view().tiles.count, '4', 'the count is kept');
+  t.clear();
+  await t.hear('When does it expire?');
+  assert.ok(said(t, /expiry is on February 2027/), t.text());
+});
+
+test('Expiry, then the count: counted from the remembered label with no new count request', async () => {
+  const t = setup({ readings: [reading()], counts: [{ count: 4 }] });
+  await t.hear('When does it expire?');
+  t.clear();
+  await t.hear('How many are left?');
+  assert.ok(said(t, /I can see 4 tablets/), t.text());
+});

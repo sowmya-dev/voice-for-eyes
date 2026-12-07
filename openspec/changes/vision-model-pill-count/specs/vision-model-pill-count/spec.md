@@ -161,3 +161,11 @@ When the user asks how many tablets there are or are left, the system SHALL coun
 #### Scenario: Count not found
 - **WHEN** no count can be accepted
 - **THEN** the reason and the one request are the same as before this requirement
+
+#### Scenario: Name or expiry asked after a count
+- **WHEN** the user has been told the count and then asks for the name or the expiry
+- **THEN** the label is read for that answer as for any label question, and the count already given stays on the screen
+
+#### Scenario: Count asked after the name or expiry
+- **WHEN** the user has been told the name or expiry and then asks how many tablets are left
+- **THEN** the label is not read again and the answer is the count

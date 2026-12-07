@@ -5,7 +5,7 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .clients import SarvamClient
-from .config import LANGUAGE_NAMES, env, flow, log
+from .config import LANGUAGE_NAMES, begin_call, env, flow, log
 from .guard import from_this_site
 from .metrics import meter, note
 
@@ -76,6 +76,7 @@ async def speech(socket: WebSocket, language_code: str = "auto"):
     await socket.accept()
     started = time.monotonic()
     m = meter("sarvam-stt")
+    begin_call("listen")
     failed = None
     key = env("SARVAM_API_KEY")
     if not key:

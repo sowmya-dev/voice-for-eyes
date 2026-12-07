@@ -7,7 +7,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
-from .config import log
+from .config import app_log, begin_call
 from .guard import too_many_calls
 
 router = APIRouter()
@@ -49,5 +49,6 @@ async def write_log(batch: LogBatch):
     if too_many_calls(log_batches, LOG_BATCHES_PER_MINUTE):
         return JSONResponse({"error": "rate_limited"}, status_code=429)
     for entry in batch.entries:
-        log.info("browser %s", json.dumps(entry.model_dump(exclude_none=True), ensure_ascii=False))
+        begin_call(f"{entry.stage}@turn{entry.turnId}" if entry.turnId is not None else entry.stage, numbered=False)
+        app_log.info("browser %s", json.dumps(entry.model_dump(exclude_none=True), ensure_ascii=False))
     return Response(status_code=204)

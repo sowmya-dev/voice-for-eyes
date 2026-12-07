@@ -7,7 +7,7 @@ import time
 import httpx
 
 from .clients import HttpClient, SarvamClient
-from .config import env, log, pick, seconds, warned
+from .config import begin_call, env, log, pick, seconds, warned
 
 SERVICES = ("roboflow", "google", "sarvam")
 KEYS = {"roboflow": "ROBOFLOW_PRIVATE_API_KEY", "google": "GOOGLE_CLOUD_VISION_API_KEY", "sarvam": "SARVAM_API_KEY"}
@@ -75,6 +75,7 @@ async def check(service: str, policy: str, timeout: float) -> dict:
 
 def record(service: str, result: dict, recheck: bool = False) -> None:
     health[service] = result
+    begin_call(f"health-{service}")
     line = "health service=%s state=%s code=%s ms=%s" + (" recheck=true" if recheck else "")
     (log.warning if result["state"] == "down" else log.info)(line, service, result["state"], result.get("code", "-"), result.get("ms", "-"))
 

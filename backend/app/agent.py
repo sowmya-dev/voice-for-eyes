@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from . import health
 from .clients import RestService
-from .config import LANGUAGE_NAMES, Language, env, flow, log, pick, seconds
+from .config import LANGUAGE_NAMES, Language, env, flow, log, pick, rename_call, seconds
 from .guard import too_many_calls
 from .metrics import meter, note
 
@@ -270,6 +270,7 @@ def spoken(content) -> str:
 @router.post("/api/agent")
 async def agent(request: AgentRequest):
     m = meter("sarvam-chat")
+    rename_call({"decide": "understand", "word": "wording", "label": "label-model"}.get(request.mode, "agent"))
     result = await converse(request)
     flow("agent", meter=m, mode=request.mode, lang=request.lang, text=request.text, waitingFor=request.waitingFor, offer=request.offer,
          draft=request.draft, mustSay=request.mustSay, lines=[line.text for line in request.lines], **result)

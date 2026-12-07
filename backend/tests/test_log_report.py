@@ -49,3 +49,30 @@ def test_per_flow_table(tmp_path, monkeypatch):
 
 def test_empty_log(tmp_path):
     assert "No metric lines" in report.report([], "2026-12-07")
+
+
+STREAMS = "\n".join([
+    '2026-12-07 10:00:00,1 INFO [flow] speak#12 http POST /api/tts 200 143ms',
+    '2026-12-07 10:00:00,2 INFO [flow] speak#12 flow=tts {"ms": 100, "outcome": "ok"}',
+    '2026-12-07 10:00:01,1 INFO [system] status#13 http GET /api/status 200 1ms',
+    '2026-12-07 10:00:02,1 INFO [app] label@turn3 browser {"stage": "label", "outcome": "ok"}',
+])
+
+
+def test_one_file_per_stream(tmp_path, monkeypatch):
+    log = tmp_path / "in.log"
+    log.write_text(STREAMS)
+    monkeypatch.setattr("sys.argv", ["log-report", "--from-file", str(log), "--dir", str(tmp_path / "d")])
+    report.main()
+    folder = next((tmp_path / "d").iterdir())
+    [call] = [json.loads(l) for l in (folder / "raw.jsonl").read_text().splitlines()]
+    assert call["stream"] == "flow" and call["call"] == "speak#12" and call["flow"] == "tts"
+    [entry] = [json.loads(l) for l in (folder / "app.jsonl").read_text().splitlines()]
+    assert entry["call"] == "label@turn3" and entry["stage"] == "label"
+    assert (folder / "system.log").read_text().count("\n") == 1 and "status#13" in (folder / "system.log").read_text()
+
+
+def test_older_lines_still_read(tmp_path, monkeypatch):
+    run(tmp_path, monkeypatch, "--dir", str(tmp_path / "d"))
+    raw = [json.loads(l) for l in next((tmp_path / "d").rglob("raw.jsonl")).read_text().splitlines()]
+    assert len(raw) == 4 and all("stream" not in r and "call" not in r for r in raw)

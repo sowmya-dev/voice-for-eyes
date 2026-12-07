@@ -18,7 +18,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LINE = re.compile(r"(?P<at>\d{4}-\d{2}-\d{2}[ T][\d:,.]+)?.*?\bflow=(?P<flow>[\w-]+) (?P<json>\{.*\})\s*$")
+LINE = re.compile(r"(?P<at>\d{4}-\d{2}-\d{2}[ T][\d:,.]+)?.*?(?:\[(?P<stream>\w+)\] (?P<call>\S+) )?\bflow=(?P<flow>[\w-]+) (?P<json>\{.*\})\s*$")
+APP = re.compile(r"(?P<at>\d{4}-\d{2}-\d{2}[ T][\d:,.]+)?.*?(?:\[app\] (?P<call>\S+) )?\bbrowser (?P<json>\{.*\})\s*$")
 UNITS = ("tokens_in", "tokens_out", "characters", "seconds", "images")
 CLASSES = ("full", "empty", "count")
 
@@ -55,10 +56,28 @@ def parse(lines: list[str], since: str | None) -> list[dict]:
         if since and match["at"] and match["at"][:10] < since:
             continue
         try:
-            calls.append({"at": match["at"], "flow": match["flow"], **json.loads(match["json"])})
+            where = {"stream": match["stream"], "call": match["call"]} if match["stream"] else {}
+            calls.append({"at": match["at"], **where, "flow": match["flow"], **json.loads(match["json"])})
         except ValueError:
             continue
     return calls
+
+
+def by_stream(lines: list[str], since: str | None) -> tuple[list[dict], list[dict], list[str]]:
+    """Service calls, the browser's entries and the system lines (log-streams). Lines of other kinds are system."""
+    calls, entries, system = parse(lines, since), [], []
+    for text in lines:
+        if LINE.search(text):
+            continue
+        match = APP.search(text)
+        if match:
+            try:
+                entries.append({"at": match["at"], "call": match["call"], **json.loads(match["json"])})
+            except ValueError:
+                pass
+        elif text.strip() and not re.search(r"\[(flow|app)\] ", text) and not (since and text[:4].isdigit() and text[:10] < since):
+            system.append(text)  # the flow stream's http lines stay in Docker; raw.jsonl holds the calls
+    return calls, entries, system
 
 
 def percentile(values: list[float], p: float) -> int:
@@ -115,10 +134,12 @@ def main():
     day = datetime.date.today().isoformat()
     folder = Path(target).expanduser() / day
     folder.mkdir(parents=True, exist_ok=True)
-    calls = parse(read_lines(args.from_file), args.since)
+    calls, entries, system = by_stream(read_lines(args.from_file), args.since)
     (folder / "raw.jsonl").write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in calls))
+    (folder / "app.jsonl").write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries))
+    (folder / "system.log").write_text("".join(line + "\n" for line in system))
     (folder / "report.md").write_text(report(calls, day))
-    print(f"{len(calls)} calls -> {folder}")
+    print(f"{len(calls)} calls, {len(entries)} browser entries, {len(system)} system lines -> {folder}")
 
 
 if __name__ == "__main__":

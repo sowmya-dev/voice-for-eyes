@@ -188,7 +188,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     look(ctx.asked);
     // Count first: the label is not read for this answer (vision-model-pill-count). A label read earlier still speaks first.
     // With no label read, a stand-in entry keeps the one-request rule and the count for this strip.
-    state.label ??= { reading: emptyReading(), at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false };
+    state.label ??= { reading: emptyReading(), at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false, unread: true };
     const label = state.label.reading;
     let result = await countOnce();
     let counted = countFrom(result, labelNow(label));

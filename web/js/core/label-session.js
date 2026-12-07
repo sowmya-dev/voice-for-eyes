@@ -20,7 +20,7 @@ export function createLabelSession(hub) {
       // Every read adds to what is known about the strip, so a name from the front and an expiry from the back add up.
       const known = remembered();
       const reading = mergeReading(known?.reading, result.reading);
-      if (known && reading !== result.reading) Object.assign(known, { reading, at: ports.now() });
+      if (known && reading !== result.reading) Object.assign(known, { reading, at: ports.now(), unread: false });
       else {
         state.label = { reading, at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false };
         if (known) newStrip(); // a different name or expiry: another strip

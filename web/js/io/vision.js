@@ -152,7 +152,7 @@ export async function countFrames(frames, used, post) {
     found.push(f);
     // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
     vote('count', Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size));
-    vote('empty', f?.empty?.length > 0 ? f.empty.length : null);
+    vote('empty', f?.empty?.length > 0 || f?.emptyKnown ? f.empty.length : null); // a reader of every pocket can say none are empty
     if (i === 1) {
       const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && votes.empty.size === 1 && decided('empty');
       if (agree || !found.some(sawPockets)) break; // two frames that agree, or two that saw nothing: more would not help
@@ -166,7 +166,7 @@ export async function countFrames(frames, used, post) {
     else if (!found.some(sawPockets)) why = 'nothing_found';
     else if (votes.count.size) why = 'disagree';
   }
-  return { count, empty, strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)), why };
+  return { count, empty, ...(found.some((f) => f?.emptyKnown) && { emptyKnown: true }), strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)), why };
 }
 
 // Reads every copy upright and keeps what it finds. A strip can print the name along its length and the

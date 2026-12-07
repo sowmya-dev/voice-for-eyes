@@ -78,7 +78,7 @@ def to_result(a: dict, reason: str | None) -> dict:
         return {"strip": None, "full": [], "empty": [], "strips": a.get("strips", 0) if isinstance(a.get("strips"), int) else 0}
     cell = lambda p: {"row": p["row"], "col": p["col"]}
     full = [cell(p) for p in a["pockets"] if p["status"] == "pill"]
-    return {"strip": None, "full": full, "empty": [cell(p) for p in a["pockets"] if p["status"] == "empty"], "count": len(full), "strips": 1}
+    return {"strip": None, "full": full, "empty": [cell(p) for p in a["pockets"] if p["status"] == "empty"], "count": len(full), "emptyKnown": True, "strips": 1}
 
 
 def numbers(a: dict | None) -> dict:

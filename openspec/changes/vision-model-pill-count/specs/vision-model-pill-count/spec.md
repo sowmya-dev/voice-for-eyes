@@ -169,3 +169,27 @@ When the user asks how many tablets there are or are left, the system SHALL coun
 #### Scenario: Count asked after the name or expiry
 - **WHEN** the user has been told the name or expiry and then asks how many tablets are left
 - **THEN** the label is not read again and the answer is the count
+
+### Requirement: Empty pockets are told
+When a detector reads every pocket and a count is accepted, the answer SHALL also say how many pockets are empty, including none. The empty number is subject to the same agreement between frames as the count, and when frames do not agree on it the count is said alone. A detector that reports only the used pockets is not affected.
+
+#### Scenario: Tablets and empty pockets
+- **WHEN** the vision model reads 4 pockets with a tablet and 3 empty, in two agreeing frames
+- **THEN** the system says it can see 4 tablets and that 3 pockets are empty
+
+#### Scenario: One empty pocket
+- **WHEN** the reading is 5 tablets and 1 empty
+- **THEN** the system says it can see 5 tablets and that 1 pocket is empty
+
+#### Scenario: Full strip
+- **WHEN** the reading is 10 tablets and no empty pocket
+- **THEN** the system says it can see 10 tablets and that none are empty
+
+#### Scenario: Frames disagree on the empty number
+- **WHEN** two frames agree on 4 tablets but give 2 and 3 empty
+- **THEN** the system says it can see 4 tablets and does not say how many are empty
+
+#### Scenario: Other languages
+- **WHEN** the language is Hindi, Telugu or Kannada
+- **THEN** the empty sentences are said in that language
+

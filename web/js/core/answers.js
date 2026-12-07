@@ -76,7 +76,10 @@ export function expiryAnswer(label, today) {
 // how it was worked out. Never more used than the strip holds.
 export function countFrom(result, label) {
   if (result?.count != null) {
-    return { n: result.count, segments: [result.count === 1 ? seg('count.visible_one') : seg('count.visible', { n: result.count })] };
+    const segments = [result.count === 1 ? seg('count.visible_one') : seg('count.visible', { n: result.count })];
+    // A detector that reads every pocket also says how many are empty, when its frames agree on it.
+    if (result.emptyKnown && Number.isInteger(result.empty)) segments.push(result.empty === 0 ? seg('count.empty_none') : result.empty === 1 ? seg('count.empty_one') : seg('count.empty', { empty: result.empty }));
+    return { n: result.count, segments };
   }
   const total = label?.packCount;
   const empty = result?.empty;

@@ -68,6 +68,11 @@ The problem: the app cannot count the clear-pocket strip of 10 with 4 green caps
 - **Plain English:** The banner says "Key not set to perform tablet counting" and today always means the Roboflow key. With `vlm` chosen the key that counting needs is OpenRouter's, so the status says which key counting needs and the banner follows it. `missing-key-banner`, not yet archived, is edited in place (G3).
 - **Pseudo-technical:** `/api/status` adds `countKey: "openrouter" if pocket_detector() == "vlm" else "roboflow"` (`sam3` uses the Roboflow key); the browser keeps `KEY_OF.tablet_counting` as the default `'roboflow'` and overrides it from `status.countKey`.
 
+### 11. The empty pockets are told too
+- **Status:** Agreed (user, 2026-12-07: after testing, the number of empty pockets is needed as well as the tablets)
+- **Plain English:** The model already marks each pocket as tablet or empty, but only the tablets were said. Now the answer adds the empty ones: "I can see 4 tablets. 3 pockets are empty." A full strip says none are empty. Frames still have to agree on the empty number as they do on the count; if they do not, only the count is said. No tile is added to the screen in this change (the spoken answer is what was asked for).
+- **Pseudo-technical:** `to_result()` sets `emptyKnown: true` on a counted reading. `countFrames` votes `f.empty.length` including 0 when `f.emptyKnown` (otherwise 0 still means not reported, as before). `countFrom(result)`: with `result.count != null` and `result.empty != null`, append `count.empty` / `count.empty_one` / `count.empty_none` to the segments. New strings in all four languages in `templates.js`. The remembered `countSegments` carry the sentence, so asking again says it again.
+
 ## High-level architecture flow
 ```text
 user: "how many tablets are left?"

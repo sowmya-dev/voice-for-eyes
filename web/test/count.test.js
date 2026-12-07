@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, reading, expired } from './helpers.js';
+import { renderSegments } from '../js/core/templates.js';
+import { seg } from '../js/core/answers.js';
 
 const usedCells = (n) => ({ count: null, empty: n });
 const said = (t, pattern) => t.said.some((s) => pattern.test(s.text));
@@ -116,4 +118,30 @@ test('Expiry, then the count: counted from the remembered label with no new coun
   t.clear();
   await t.hear('How many are left?');
   assert.ok(said(t, /I can see 4 tablets/), t.text());
+});
+
+// ---------- empty pockets are told (vision-model-pill-count) ----------
+const spoken = async (counts) => { const t = setup({ counts }); await t.hear('How many are left?'); return t.said.map((s) => s.text).join(' '); };
+
+test('Tablets and empty pockets: both are said', async () => {
+  assert.equal(await spoken([{ count: 4, empty: 3, emptyKnown: true }]), 'I can see 4 tablets. 3 pockets are empty.');
+  assert.equal(await spoken([{ count: 5, empty: 1, emptyKnown: true }]), 'I can see 5 tablets. 1 pocket is empty.');
+  assert.equal(await spoken([{ count: 10, empty: 0, emptyKnown: true }]), 'I can see 10 tablets. None are empty.');
+});
+
+test('No empty number agreed: the count is said alone', async () => {
+  assert.equal(await spoken([{ count: 4, empty: null, emptyKnown: true }]), 'I can see 4 tablets.');
+});
+
+test('A detector that does not read every pocket: the empty number is not added', async () => {
+  assert.equal(await spoken([{ count: 6, empty: 4 }]), 'I can see 6 tablets.');
+});
+
+test('Empty sentences exist in every language', () => {
+  for (const lang of ['hi', 'te', 'kn']) {
+    for (const [id, args] of [['count.empty', { empty: 3 }], ['count.empty_one', {}], ['count.empty_none', {}]]) {
+      const text = renderSegments([seg(id, args)], lang);
+      assert.ok(text && !/\{/.test(text) && text !== renderSegments([seg(id, args)], 'en'), `${lang} ${id}`);
+    }
+  }
 });

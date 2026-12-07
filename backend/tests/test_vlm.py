@@ -118,6 +118,7 @@ def test_clear_strip_counted_full_strip_and_last_tablet_taken():
     assert full["count"] == 30 and full["empty"] == []
     last = read(answer(1, 4, ["empty"] * 4))
     assert last["count"] == 0 and len(last["empty"]) == 4
+    assert got["emptyKnown"] and full["emptyKnown"], "a zero empty count is a real answer for this detector"
 
 
 def test_answer_wrapped_in_text_is_found():

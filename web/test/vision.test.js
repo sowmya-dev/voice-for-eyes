@@ -253,3 +253,13 @@ test('Frames disagree on the count but agree on the used pockets: the used pocke
   const result = await countFrames(fourFrames, [0, 1, 2, 3], asked(marked(4, 6), marked(5, 6), marked(4, 6), marked(5, 6)));
   assert.deepEqual([result.count, result.empty, result.why], [null, 6, null], 'the printed-total route can still work it out');
 });
+
+test('A reader of every pocket: a zero empty count is voted, so a full strip says none are empty', async () => {
+  const full = (n, empty) => ({ strip, full: Array(n).fill(box), empty: Array(empty).fill(box), count: n, emptyKnown: true, strips: 1 });
+  const got = await countFrames(colourFrames, [0, 1], async () => full(10, 0));
+  assert.deepEqual([got.count, got.empty], [10, 0]);
+  const split = await countFrames(colourFrames, [0, 1], async (f) => full(4, f.i ? 3 : 2));
+  assert.deepEqual([split.count, split.empty], [4, null], 'frames disagree on empty: the count stands alone');
+  const other = await countFrames(colourFrames, [0, 1], async () => pockets(4));
+  assert.equal(other.empty, null, 'a detector that does not say zero is not read as zero');
+});

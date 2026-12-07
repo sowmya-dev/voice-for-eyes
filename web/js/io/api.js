@@ -1,6 +1,6 @@
 // Calls to the app server. Keys live there; the browser only learns whether they are set.
 // With no server, no key is known: a key counts as missing only when the server says it is not set.
-const NOTHING = { voice: false, cloud: false, visionFallback: false, textReader: 'device', agent: false, keys: {}, reachable: false };
+const NOTHING = { voice: false, cloud: false, visionFallback: false, textReader: 'device', agent: false, keys: {}, countKey: 'roboflow', reachable: false };
 
 export async function getStatus() {
   try {

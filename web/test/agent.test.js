@@ -376,3 +376,16 @@ test('Without the agent: "artham ayyindi" confirms the risk, "hmm" does not; "sa
   await u.hear('understood');
   assert.equal(u.said[0].text, 'Okay.', 'a plain acknowledgement closes the offer');
 });
+
+test('Counting first, then asking for the name in other words: the agent is told no label was read, and the label flow runs', async () => {
+  const t = setup({ counts: [{ count: 4 }], agent: model({ 'how many tablets are in here': act('read_medicine', { topic: 'count' }), 'and what do they call this one?': act('read_medicine', { topic: 'identify' }) }) });
+  await t.hear('how many tablets are in here');
+  assert.match(t.said[0].text, /I can see 4 tablets/);
+  assert.equal(t.captures(), 0);
+  await t.hear('and what do they call this one?');
+  assert.equal(decides(t)[1].labelRead, false, 'a count is not a label read');
+  assert.equal(t.captures(), 1, 'the label is read now');
+  assert.ok(t.said.some((s) => /This is Dolo 650/.test(s.text)), t.text());
+  await t.hear('is it okay');
+  assert.equal(decides(t)[2].labelRead, true);
+});

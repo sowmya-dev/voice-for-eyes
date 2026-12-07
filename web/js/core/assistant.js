@@ -7,6 +7,7 @@ import { renderSegments } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
 import { classify } from './expiry.js';
 import { blankView } from './contract.js';
+import { emptyReading } from './label.js';
 import { createAgentClient } from './agent-client.js';
 import { createLabelSession } from './label-session.js';
 import { createOffers } from './offers.js';
@@ -23,6 +24,14 @@ const OWN_CAMERA = ['2', '5', '5b', '5c']; // these already show the camera and 
 const DIALOG_SIZE = 12; // turns of the conversation the agent sees when deciding
 const CLOUD_HISTORY = 4; // cloud questions and answers kept per task
 // Not reworded: a countdown timed to the camera, and replies that are already someone's own words.
+
+// What to ask for when no count was found, by why (pill-count-flow). Each says what can help; with no why the
+// request is for the entire strip, as before.
+const COUNT_REQUEST_FOR = {
+  nothing_found: () => ({ cue: 'count_clear_side', segments: [seg('count.turn_strip')] }),
+  disagree: () => ({ cue: 'count_steady', segments: [seg('count.hold_still')] }),
+  few_frames: () => ({ cue: 'count_steady', segments: [seg('count.hold_still_light')] }),
+};
 
 export function createAssistant(ports, { lang = 'en' } = {}) {
   const state = {
@@ -177,20 +186,31 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       return offerNext(entry.reading, turn);
     }
     look(ctx.asked);
-    const { reading: label } = await capture();
-    if (stale(turn)) return;
+    // Count first: the label is not read for this answer (vision-model-pill-count). A label read earlier still speaks first.
+    // With no label read, a stand-in entry keeps the one-request rule and the count for this strip.
+    state.label ??= { reading: emptyReading(), at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false, unread: true };
+    const label = state.label.reading;
     let result = await countOnce();
     let counted = countFrom(result, labelNow(label));
+    // Used pockets seen but not how many the strip holds: one silent read of the label for the printed pack size.
+    if (!counted && ports.countTablets && result?.empty != null && !(result.strips > 1) && !labelNow(label).packCount) {
+      await capture();
+      if (stale(turn)) return;
+      counted = countFrom(result, labelNow(label));
+    }
+    if (stale(turn)) return;
     // One request for a strip in a session. Asked again about the same strip, the app has just looked again
-    // and answers honestly with no request. With no counter available, asking cannot help at all.
-    if (!counted && ports.countTablets && !state.label?.countAsked) {
+    // and answers honestly with no request. With no counter available, or a counting service that is not
+    // working, asking cannot help at all (pill-count-flow).
+    const serviceDown = result?.why === 'unavailable';
+    if (!counted && ports.countTablets && !serviceDown && !state.label?.countAsked) {
       if (state.label) state.label.countAsked = true;
       const several = result?.strips > 1;
       // Used cells are seen but not how many the strip holds: read the printed side, then work it out.
       const needTotal = !several && result?.empty != null && !labelNow(label).packCount;
       const request = several ? { cue: 'one_strip', segments: [seg('count.one_strip')] }
         : needTotal ? { cue: 'show_print', segments: [seg('count.need_total', { empty: result.empty })] }
-          : { cue: 'show_strip', segments: [seg('count.show_strip')] };
+          : COUNT_REQUEST_FOR[result?.why]?.() ?? { cue: 'show_strip', segments: [seg('count.show_strip')] };
       await prompt(request.segments, { screen: '5', tone: 'blur', asked: ctx.asked, cue: request.cue });
       if (stale(turn)) return;
       await ports.sleep(MOVE_WAIT_MS);
@@ -205,7 +225,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     ports.log({ stage: 'count', outcome: counted ? 'ok' : 'error', turnId: state.turn, detail: { count: seen, empty: result?.empty ?? null, strips: result?.strips ?? null } });
     if (counted && state.label) Object.assign(state.label, { count: counted.n, countSegments: counted.segments });
     const failed = result?.strips > 1 ? seg('count.several')
-      : result?.empty != null ? seg('count.used_only', { empty: result.empty }) : seg('count.give_up');
+      : result?.empty != null ? seg('count.used_only', { empty: result.empty })
+        : serviceDown ? seg('count.why_unavailable') : seg('count.give_up');
     const segments = counted ? counted.segments : [failed];
     await deliver({ intent: 'identify', aspect: 'count', medicine: true, segments }, labelNow(label), turn, { ...ctx, count: seen });
     if (seen !== null) await offerNext(labelNow(label), turn);

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Key status
-The app status sent to the browser SHALL say, for each of the four service keys (Sarvam, Google Cloud Vision, Roboflow and OpenRouter), whether it is set. It SHALL hold no key value. When the app server cannot be reached, the browser SHALL treat every key as unknown, not as missing.
+The app status sent to the browser SHALL say, for each of the four service keys (Sarvam, Google Cloud Vision, Roboflow and OpenRouter), whether it is set. It SHALL also say which of those keys tablet counting needs (`countKey`): Roboflow's, or OpenRouter's when the `vlm` detector is chosen. It SHALL hold no key value. When the app server cannot be reached, the browser SHALL treat every key as unknown, not as missing.
 
 #### Scenario: No keys
 - **WHEN** the app runs with no `.env` file
@@ -10,6 +10,10 @@ The app status sent to the browser SHALL say, for each of the four service keys 
 #### Scenario: Key set, value hidden
 - **WHEN** the Sarvam key is set
 - **THEN** the status says the Sarvam key is set and contains no key value
+
+#### Scenario: Count key follows the detector
+- **WHEN** `POCKET_DETECTOR` is `vlm`, and then when it is not set
+- **THEN** the status names `openrouter` as the key tablet counting needs, and then `roboflow`
 
 #### Scenario: Server unreachable
 - **WHEN** the browser cannot reach the app server
@@ -24,7 +28,7 @@ When one of these steps runs and its key is not set, the app SHALL show a banner
 | A request is understood | understanding your question | Sarvam |
 | A reply is spoken | spoken replies | Sarvam |
 | A label is read | label reading | Google Cloud Vision |
-| The user asks for a count | tablet counting | Roboflow |
+| The user asks for a count | tablet counting | Roboflow, or OpenRouter when `POCKET_DETECTOR` is `vlm` |
 | The user asks what is around them | describing surroundings | OpenRouter |
 | The user asks a general question | general questions | OpenRouter |
 
@@ -36,6 +40,10 @@ Each step SHALL then go on as it does without the key today. Steps that run whil
 
 #### Scenario: Count without the Roboflow key
 - **WHEN** the user asks how many tablets are left and the Roboflow key is not set
+- **THEN** the banner names tablet counting and the app answers as it does today when it cannot count
+
+#### Scenario: Count with the vision model and no OpenRouter key
+- **WHEN** `POCKET_DETECTOR` is `vlm`, the user asks how many tablets are left and the OpenRouter key is not set
 - **THEN** the banner names tablet counting and the app answers as it does today when it cannot count
 
 #### Scenario: Surroundings without the cloud key

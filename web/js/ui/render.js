@@ -38,9 +38,9 @@ export function h(tag, attributes = {}, ...children) {
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 
-// A request made while counting (the entire strip, just one strip, or the printed side) has its own heading
+// A request made while counting (the entire strip, just one strip, the printed side, the side with the tablets, or holding still) has its own heading
 // and none of the label-reading extras. Null for every other cue.
-const COUNT_REQUEST_TITLES = { show_strip: 'stripTitle', one_strip: 'oneStripTitle', show_print: 'printTitle' };
+const COUNT_REQUEST_TITLES = { show_strip: 'stripTitle', one_strip: 'oneStripTitle', show_print: 'printTitle', count_clear_side: 'clearSideTitle', count_steady: 'steadyTitle' };
 export const countRequestTitle = (view, t) => t[COUNT_REQUEST_TITLES[view.cue]] ?? null;
 
 // Each service the app depends on, with its health check result in words (service-health-checks).

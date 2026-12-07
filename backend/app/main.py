@@ -50,7 +50,9 @@ def status():
             "visionFallback": detector != "none" and POCKET_DETECTORS[detector].problem() is None, "textReader": text_reader(),
             "agent": conversation() == "sarvam", "health": health.states(),
             # Whether each key is set, never its value: the browser names a step that runs without its key.
-            "keys": {service: bool(env(name)) for service, name in {**health.KEYS, "openrouter": "OPENROUTER_API_KEY"}.items()}}
+            "keys": {service: bool(env(name)) for service, name in {**health.KEYS, "openrouter": "OPENROUTER_API_KEY"}.items()},
+            # The key tablet counting needs follows the detector (missing-key-banner): sam3 and the Roboflow model use Roboflow's.
+            "countKey": "openrouter" if detector == "vlm" else "roboflow"}
 
 
 @app.get("/api/cloud/status")

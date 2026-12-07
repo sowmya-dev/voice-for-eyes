@@ -18,6 +18,11 @@ context: |
       the scenarios that each task must satisfy.
   G8. Every design.md explains decisions in pseudo-technical form and plain English, and shows the
       high-level architecture flow, low-level component interactions and data contracts.
+  G9. Merge and rebase conflicts are resolved by hand, one hunk at a time, never with a blanket
+      "ours" or "theirs" option. For each conflicting hunk: if the current branch touches the line, keep the
+      branch's change (work is going on there); otherwise, if main's and the branch's changes add on top
+      of each other, keep both; otherwise take main's. Make a backup branch before rebasing, and report
+      anything that was dropped.
 
 rules:
   proposal:

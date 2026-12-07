@@ -12,12 +12,13 @@ const NONE = { sarvam: false, google: false, roboflow: false, openrouter: false 
 const ALL = { sarvam: true, google: true, roboflow: true, openrouter: true };
 
 // A banner with a fake timer: every change it made, and its pending hide.
-function banner(keys) {
+function banner(keys, countKey) {
   const changes = [];
   let pending = null;
   let cancelled = 0;
   const using = createKeyBanner({
     keys: () => keys,
+    countKey: countKey && (() => countKey),
     timer: (ms, fn) => {
       pending = { ms, fn };
       return () => { cancelled += 1; pending = null; };
@@ -153,4 +154,16 @@ test('Other language: the sentence and the operation names follow the current la
     const text = bannerText(Object.keys(KEY_OF), strings[lang], `${lang}-IN`);
     assert.doesNotMatch(text, /undefined|\{operations\}/, lang);
   }
+});
+
+test('Count key follows the detector: the vision model needs the OpenRouter key, not the Roboflow one', () => {
+  const b = banner({ ...ALL, roboflow: false, openrouter: false }, 'openrouter');
+  b.using('tablet_counting');
+  assert.deepEqual(b.last(), ['tablet_counting']);
+  const c = banner({ ...ALL, roboflow: false }, 'openrouter');
+  c.using('tablet_counting');
+  assert.equal(c.changes.length, 0, 'the Roboflow key is not needed');
+  const d = banner({ ...ALL, roboflow: false });
+  d.using('tablet_counting');
+  assert.deepEqual(d.last(), ['tablet_counting'], 'no countKey: Roboflow, as before');
 });

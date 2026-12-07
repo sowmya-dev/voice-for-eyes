@@ -64,7 +64,7 @@ export function createAgentClient(hub) {
     const waitingFor = state.risk?.asked ? 'risk' : offer ? (offer === 'text' ? 'more_text' : 'offer') : state.task ? 'move_medicine' : null;
     const reply = await ports.agent.decide({
       lang: state.lang, text: said.slice(0, 500), waitingFor, ...(waitingFor === 'offer' ? { offer } : {}),
-      shelf: hub.shelfEntries().map((e) => e.reading.name).slice(0, 20), labelRead: Boolean(state.label), entryLabels: (state.label?.reading?.entries ?? []).slice(0, 40).map((e) => e.label.slice(0, 60)),
+      shelf: hub.shelfEntries().map((e) => e.reading.name).slice(0, 20), labelRead: Boolean(state.label) && !state.label.unread, entryLabels: (state.label?.reading?.entries ?? []).slice(0, 40).map((e) => e.label.slice(0, 60)),
       history: state.dialog.slice(-DIALOG_SIZE),
     });
     if (!reply) {

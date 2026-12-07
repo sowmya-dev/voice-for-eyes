@@ -130,6 +130,13 @@ export function extractFields(ocrLines) {
 // Spacing, case and punctuation may differ between copies. Digits never change.
 export const normalise = (value) => String(value).toUpperCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
+// Which fields a reading has, for the log: { found: [...], missing: [...] }.
+export function fieldsFound(reading) {
+  const names = Object.keys(keyOf).filter((k) => k !== 'ingredient');
+  const found = names.filter((k) => reading?.[k] !== null && reading?.[k] !== undefined);
+  return { found, missing: names.filter((k) => !found.includes(k)) };
+}
+
 const keyOf = {
   name: normalise,
   ingredient: normalise,

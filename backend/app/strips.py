@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from . import health
 from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of, warned
 from .guard import too_many_calls
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -72,7 +73,9 @@ def infer_strip(image: str, model_id: str) -> dict:
 
     client = InferenceHTTPClient(api_url=env("ROBOFLOW_API_URL", "https://serverless.roboflow.com"),
                                  api_key=env("ROBOFLOW_PRIVATE_API_KEY"))
-    return client.infer(image, model_id=model_id)
+    reply = client.infer(image, model_id=model_id)
+    note(images=1)
+    return reply
 
 
 def class_renames() -> dict:
@@ -109,7 +112,9 @@ def sam3_segment(image: str) -> dict:
 
     client = InferenceHTTPClient(api_url=env("ROBOFLOW_API_URL", "https://serverless.roboflow.com"),
                                  api_key=env("ROBOFLOW_PRIVATE_API_KEY"))
-    return client.sam3_concept_segment(image, prompts=[{"type": "text", "text": word} for word in SAM3_WORDS])
+    reply = client.sam3_concept_segment(image, prompts=[{"type": "text", "text": word} for word in SAM3_WORDS])
+    note(images=1)
+    return reply
 
 
 def polygons_of(prediction: dict) -> list:
@@ -164,10 +169,11 @@ async def detect_with_sam3(image: str) -> dict:
 
 @router.post("/api/vision/fallback")
 async def vision_fallback(request: ImageRequest):
+    m = meter("roboflow-sam3" if pocket_detector() == "sam3" else "roboflow-model")
     result = await find_pockets(request)
     found = {"strip": result.get("strip") is not None, "full": len(result.get("full", [])), "empty": len(result.get("empty", [])),
              **{k: result[k] for k in ("count", "strips") if k in result}} if "error" not in result else result
-    flow("strip", detector=pocket_detector(), image_bytes=size_of(request.imageJpeg), **found)
+    flow("strip", meter=m, detector=pocket_detector(), image_bytes=size_of(request.imageJpeg), **found)
     return result
 
 

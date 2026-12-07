@@ -5,8 +5,9 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .clients import SarvamClient
-from .config import LANGUAGE_NAMES, env, flow, log
+from .config import LANGUAGE_NAMES, begin_call, env, flow, log
 from .guard import from_this_site
+from .metrics import meter, note
 
 router = APIRouter()
 
@@ -74,6 +75,9 @@ async def speech(socket: WebSocket, language_code: str = "auto"):
         return
     await socket.accept()
     started = time.monotonic()
+    m = meter("sarvam-stt")
+    begin_call("listen")
+    failed = None
     key = env("SARVAM_API_KEY")
     if not key:
         await fatal(socket, "key_not_set", "The speech key is not set.")
@@ -101,11 +105,12 @@ async def speech(socket: WebSocket, language_code: str = "auto"):
     except WebSocketDisconnect:
         pass
     except Exception as error:
-        refused = "invalid_subscription_key" if getattr(error, "status_code", None) in (401, 403) else "unavailable"
+        refused = failed = "invalid_subscription_key" if getattr(error, "status_code", None) in (401, 403) else "unavailable"
         log.warning("speech stream failed: %s", type(error).__name__)
         try:
             await fatal(socket, refused, "Voice input is unavailable.")
         except (RuntimeError, WebSocketDisconnect):
             pass  # the browser has already gone
     finally:
-        flow("stt-stream", language_code=language_code, outcome="closed", ms=round((time.monotonic() - started) * 1000))
+        note(seconds=round(time.monotonic() - started, 1))
+        flow("stt-stream", meter=m, language_code=language_code, outcome="error" if failed else "ok", **({"error": failed} if failed else {}))

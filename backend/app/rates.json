@@ -1,0 +1,9 @@
+{
+  "sarvam-stt": {"currency": "INR", "units": {"seconds": [30, 3600]}, "checked": "2026-12-07", "source": "https://docs.sarvam.ai/api/pricing"},
+  "sarvam-tts": {"currency": "INR", "units": {"characters": [30, 10000]}, "checked": "2026-12-07", "source": "https://docs.sarvam.ai/api/pricing", "note": "bulbul:v3; v2 is 15"},
+  "sarvam-chat": {"currency": "INR", "units": {"tokens_in": [4, 1000000], "tokens_out": [16, 1000000]}, "unverified": true, "checked": "2026-12-07", "source": "https://docs.sarvam.ai/api/pricing", "note": "sources conflict: another Sarvam page lists 10 and 25 per million, one says free"},
+  "google-vision": {"currency": "USD", "units": {"images": [1.5, 1000]}, "checked": "2026-12-07", "source": "https://cloud.google.com/vision/pricing", "note": "first 1,000 units a month are free, not modelled"},
+  "roboflow-model": {"currency": "credits", "units": {"images": [0.118405, 1000]}, "checked": "2026-12-07", "source": "the model's Roboflow page", "note": "a credit is USD 4 prepaid, 6 on demand"},
+  "roboflow-sam3": {"currency": "credits", "units": {"images": [0.5, 1000]}, "checked": "2026-12-07", "source": "https://docs.roboflow.com/deploy/serverless-hosted-api-v2/pricing", "note": "per image or by execution time is unconfirmed for this account"},
+  "openrouter": {"currency": "USD", "units": {}, "checked": "2026-12-07", "source": "https://openrouter.ai/docs/guides/administration/usage-accounting", "note": "the cost comes in each reply (usage.cost); free models report 0"}
+}

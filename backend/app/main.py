@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 
 from . import agent, cloud, health, logs, ocr, speech, strips, tts
 from .clients import close_all
-from .config import env, log
+from .config import begin_call, env, flow_log, log
 from .agent import conversation
 from .guard import from_this_site
 from .ocr import text_reader
@@ -58,6 +58,12 @@ def cloud_status():
     return {"keyConfigured": bool(env("OPENROUTER_API_KEY"))}
 
 
+# Each /api path: the name its calls go by and the stream its http line is in (log-streams). Others are system, unnamed.
+CALLS = {"/api/tts": ("speak", flow_log), "/api/cloud": ("ask-cloud", flow_log), "/api/agent": ("agent", flow_log),
+         "/api/ocr": ("read-text", flow_log), "/api/vision/fallback": ("find-pockets", flow_log),
+         "/api/status": ("status", log), "/api/cloud/status": ("cloud-status", log), "/api/log": ("browser-log", log)}
+
+
 @app.middleware("http")
 async def refuse_other_websites(request, call_next):
     # Browsers send an Origin header with cross-site POSTs; tools without one are not browsers.
@@ -70,7 +76,11 @@ async def refuse_other_websites(request, call_next):
 async def log_requests(request, call_next):
     # Added last, so it runs first: every /api request gets one line, refused ones included.
     started = time.monotonic()
+    path = request.url.path
+    name, stream = CALLS.get(path, ("-", log))
+    if path.startswith("/api/"):
+        begin_call(name)
     response = await call_next(request)
-    if request.url.path.startswith("/api/"):
-        log.info("http %s %s %s %dms", request.method, request.url.path, response.status_code, (time.monotonic() - started) * 1000)
+    if path.startswith("/api/"):
+        stream.info("http %s %s %s %dms", request.method, path, response.status_code, (time.monotonic() - started) * 1000)
     return response

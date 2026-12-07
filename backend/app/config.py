@@ -1,14 +1,48 @@
 """Settings, logging and the adapter shape every module shares."""
+import itertools
 import json
 import logging
 import os
+from contextvars import ContextVar
 from typing import Awaitable, Callable, Literal, NamedTuple
 
 # Every flow is logged to stdout, the Docker log, with its text: what was heard, label text, replies
 # (platform-and-privacy decision 13). Images and audio appear only as their size; keys never appear.
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+call: ContextVar = ContextVar("call", default=None)  # the call being handled: {"name", "n"}; a dict so a route can rename it
+_numbers = itertools.count(1)
+
+
+class Stream(logging.Formatter):
+    """Shows the line's stream (flow, app or system, from its logger) and the call that wrote it (log-streams)."""
+
+    def format(self, record):
+        record.stream = record.name.split(".")[-1] if record.name in ("voai.flow", "voai.app") else "system"
+        current = call.get()
+        record.call = "-" if not current else f"{current['name']}#{current['n']}" if current["n"] else current["name"]
+        return super().format(record)
+
+
+logging.basicConfig(level=logging.INFO)
+for _handler in logging.root.handlers:
+    _handler.setFormatter(Stream("%(asctime)s %(levelname)s [%(stream)s] %(call)s %(message)s"))
 logging.getLogger("httpx").setLevel(logging.WARNING)
-log = logging.getLogger("voai")
+log = logging.getLogger("voai")  # the system stream
+flow_log = logging.getLogger("voai.flow")  # service calls
+app_log = logging.getLogger("voai.app")  # the browser's entries
+
+
+def begin_call(name: str, numbered: bool = True) -> None:
+    """Name and number the call being handled: every line it writes shows it, e.g. speak#12."""
+    call.set({"name": name, "n": next(_numbers) if numbered else 0})
+
+
+def rename_call(name: str) -> None:
+    """A route that learns more about its call (the agent's mode) renames it; the number stays, and the
+    middleware's own http line, written after the route, shows the new name too."""
+    if call.get():
+        call.get()["name"] = name
+    else:
+        begin_call(name)
 
 
 MAX_IMAGE_CHARS = 4_000_000
@@ -57,11 +91,53 @@ def seconds(setting: str, default: float) -> float:
     return default
 
 
-def flow(name: str, **fields) -> None:
-    """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds."""
-    log.info("flow=%s %s", name, json.dumps(fields, ensure_ascii=False, default=str))
+def flow(name: str, meter=None, **fields) -> None:
+    """One line for one flow, its fields as JSON so the line never breaks, whatever the text holds.
+    With a meter (metrics.py) it also has the time taken, the units billed and the cost; every line has an outcome."""
+    if meter:
+        fields.update(meter.fields())
+    fields.setdefault("outcome", "error" if fields.get("error") else "ok")
+    flow_log.info("flow=%s %s", name, json.dumps(fields, ensure_ascii=False, default=str))
 
 
 def size_of(base64_text: str | None) -> int:
     """Bytes in a base64 image or audio, which is logged instead of the data itself."""
     return len(base64_text) * 3 // 4 if base64_text else 0
+
+
+# ---------- log sinks ----------
+def syslog_sink() -> logging.Handler:
+    from logging.handlers import SysLogHandler
+
+    host, _, port = env("LOG_SYSLOG_ADDRESS").partition(":")
+    if not host:
+        raise ValueError("LOG_SYSLOG_ADDRESS is not set")
+    handler = SysLogHandler(address=(host, int(port or 514)))  # UDP
+    handler.setFormatter(Stream("voai-%(stream)s: %(call)s %(message)s"))
+    return handler
+
+
+# Where log lines go besides stdout, which is the Docker log and always on. A new sink is one more entry here.
+SINKS: dict = {"docker": None, "syslog": syslog_sink}
+
+
+def add_sinks() -> list:
+    """LOG_SINKS names the sinks, comma separated. An unknown name or a sink that cannot be built warns once; a call never fails."""
+    added = []
+    for name in (n.strip() for n in env("LOG_SINKS", "docker").lower().split(",") if n.strip()):
+        if name not in SINKS:
+            if ("LOG_SINKS", name) not in warned:
+                warned.add(("LOG_SINKS", name))
+                log.warning("LOG_SINKS names %s, which is not one of %s; ignored", name, sorted(SINKS))
+        elif SINKS[name]:
+            try:
+                handler = SINKS[name]()
+            except (OSError, ValueError) as error:
+                log.warning("log sink %s failed: %s", name, type(error).__name__)
+                continue
+            log.addHandler(handler)
+            added.append(handler)
+    return added
+
+
+add_sinks()

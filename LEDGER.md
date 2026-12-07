@@ -108,3 +108,9 @@ A "yes" said after the 8-second wait, while the warning is already repeating, is
 ## New requests, not built (need spec and design review first)
 1. Switch language as soon as the app understands which language the user is speaking, on any screen, without waiting for a language name. This changes `language-support`: today a named language pins recognition for good. Open point: auto-detect wrote Telugu in English letters, so recognition settings must be re-tested once Sarvam has credits.
 2. Converse like a person, not with fixed sentences. Decision needed from the user: how far a language model may word medicine answers. Today medicine facts and warnings come only from fixed rules and templates (agreed for safety), and the cloud route refuses medical questions. Suggested: a model understands free speech and words the small talk and follow-ups, while names, dates, warnings and refusals stay fixed and checked.
+
+## Flow metrics (2026-12-07)
+- `flow-metrics`: every `flow=` line has `ms` and `outcome`; billed units and `cost` come from `backend/app/metrics.py` and `rates.json` (provider-reported cost wins). Strip lines carry `full`/`empty`/`count`; the browser logs `label` found/missing fields and a `count` entry.
+- `scripts/log-report.py` writes `raw.jsonl` and `report.md` to `LOG_REPORT_DIR` (from `.env`). `LOG_SINKS=docker,syslog` + `LOG_SYSLOG_ADDRESS` adds remote syslog.
+- Sarvam chat rate is **unverified** (sources conflict); its cost shows as `rate_unverified`. Google free tier and Roboflow plan credits are not modelled. F1/recall/confusion matrix deferred.
+- Not run: rebuilt Docker (daemon was down); the report was checked on a sample log.

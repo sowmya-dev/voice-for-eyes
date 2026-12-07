@@ -1,30 +1,77 @@
 ## ADDED Requirements
 
 ### Requirement: Vision model pocket detector
-With `POCKET_DETECTOR=vlm` the system SHALL count tablets with the vision-language model named in `POCKET_VLM_MODEL` (default in design decision 2), reached with `ANTHROPIC_API_KEY`. Without the key the detector SHALL report `key_not_set` and the model SHALL NOT be asked. It SHALL never be the default detector, and each call SHALL be metered as `anthropic-vision`.
+With `POCKET_DETECTOR=vlm` the system SHALL count tablets with the OpenRouter vision models in `POCKET_VLM_MODELS`, tried in order and reached with `OPENROUTER_API_KEY`. It SHALL move to the next model only when one fails, never because one refused to count. Without the key it SHALL report `key_not_set` and ask no model. It SHALL never be the default, each call SHALL be metered as `openrouter`, and only the prepared photo and the fixed instruction SHALL be sent.
 
 #### Scenario: Chosen in settings
-- **WHEN** `POCKET_DETECTOR` is `vlm` and `ANTHROPIC_API_KEY` is set
-- **THEN** a strip check asks the vision model once per frame, and `/api/status` reports `visionFallback` as true
+- **WHEN** `POCKET_DETECTOR` is `vlm` and `OPENROUTER_API_KEY` is set
+- **THEN** a strip check asks the first model once per frame, and `/api/status` reports `visionFallback` as true
 
 #### Scenario: Key not set
-- **WHEN** `POCKET_DETECTOR` is `vlm` and `ANTHROPIC_API_KEY` is not set
+- **WHEN** `POCKET_DETECTOR` is `vlm` and `OPENROUTER_API_KEY` is not set
 - **THEN** the check returns the error `key_not_set`, no request leaves the server, and `/api/status` reports `visionFallback` as false
 
-#### Scenario: Model setting
-- **WHEN** `POCKET_VLM_MODEL` is set to another model id
-- **THEN** that model is asked instead of the default
+#### Scenario: Model list setting
+- **WHEN** `POCKET_VLM_MODELS` names two other models
+- **THEN** those two are tried in that order instead of the defaults
+
+#### Scenario: Next model after a failure
+- **WHEN** the first model answers with status 429 or in no usable form and the second answers correctly
+- **THEN** the second model's reading is used
+
+#### Scenario: Refusal is final
+- **WHEN** the first model answers correctly but marks a pocket `unclear`
+- **THEN** no other model is asked and the check gives no count
+
+#### Scenario: Every model fails
+- **WHEN** every listed model times out or answers with a status other than 200
+- **THEN** the check returns the error `unavailable` (or `rate_limited` when the last failure was 429) and the app keeps running
+
+#### Scenario: Photo and instruction only
+- **WHEN** a model is asked
+- **THEN** the request holds the prepared photo and the fixed instruction and no question, label text, history or key other than the authorization header
 
 #### Scenario: Not the default
 - **WHEN** `POCKET_DETECTOR` is not set
 - **THEN** the Roboflow detector is used, as today
 
-#### Scenario: Service error
-- **WHEN** the model service times out or answers with a status other than 200
-- **THEN** the check returns the error `unavailable` (or `rate_limited` for 429) and the app keeps running
+### Requirement: Colour strip preparation
+Before a frame is sent the system SHALL prepare it for counting, in colour: crop and straighten the strip when its outline is found (else keep the whole frame), even out brightness on the lightness channel only, apply a light sharpening, and size the longest side to at most 1024 pixels without enlarging a smaller picture. A frame whose sharpness is below `STRIP_MIN_SHARPNESS` (default 12) SHALL NOT be sent. This SHALL be separate from the label-reading cleanup, which SHALL stay as it is.
+
+#### Scenario: Strip cropped and straightened
+- **WHEN** a frame holds one strip tilted on a plain table
+- **THEN** the picture sent is the strip, upright, with the table cut away
+
+#### Scenario: No strip outline found
+- **WHEN** no strip outline is found in the frame
+- **THEN** the whole frame is prepared and sent
+
+#### Scenario: Colours kept
+- **WHEN** a frame of green capsules is prepared
+- **THEN** the picture sent is a colour picture whose capsules are still green
+
+#### Scenario: Large frame sized down
+- **WHEN** a 1920 by 1080 frame is prepared
+- **THEN** the picture sent has a longest side of 1024 pixels
+
+#### Scenario: Small frame not enlarged
+- **WHEN** a 640 by 360 frame is prepared
+- **THEN** the picture sent is still 640 by 360
+
+#### Scenario: Too blurry to send
+- **WHEN** the frame's sharpness is 8 and `STRIP_MIN_SHARPNESS` is the default
+- **THEN** no model is asked, the check gives no count, and the reason `blurry` is logged
+
+#### Scenario: Sharpness setting
+- **WHEN** `STRIP_MIN_SHARPNESS` is 5 and the frame's sharpness is 8
+- **THEN** the frame is prepared and sent
+
+#### Scenario: Label reading unchanged
+- **WHEN** the browser cleans frames to read a label
+- **THEN** it still uses `web/js/io/cleanup.js` and receives no change from this requirement
 
 ### Requirement: Pocket by pocket reading
-The system SHALL ask the model, at temperature 0 and through one forced tool call, for the side shown, the number of strips, the rows and columns of pockets, and each pocket as `pill`, `empty` or `unclear`. When the answer passes every check in "No guessed count", it SHALL return the common detector result with `count` set to the pockets marked `pill` and one entry per pill and empty pocket.
+The system SHALL instruct the model to answer with one JSON object holding the side shown, the number of strips, the rows and columns of pockets, and each pocket as `pill`, `empty` or `unclear`, at temperature 0. When the answer passes every check in "No guessed count", it SHALL return the common detector result with `count` set to the pockets marked `pill` and one entry per pill and empty pocket.
 
 #### Scenario: Clear strip counted
 - **WHEN** the model answers side `clear`, 1 strip, 2 rows, 5 columns, 4 pockets `pill` and 6 `empty`
@@ -38,12 +85,16 @@ The system SHALL ask the model, at temperature 0 and through one forced tool cal
 - **WHEN** the model answers 1 row, 4 columns and 4 pockets `empty`
 - **THEN** the result has `count` 0 and 4 entries in `empty`
 
+#### Scenario: Answer wrapped in text
+- **WHEN** the model puts its JSON object inside a code block or after a sentence
+- **THEN** the object is found and read as if it stood alone
+
 #### Scenario: Browser vote unchanged
 - **WHEN** two frames read this way both give `count` 4
 - **THEN** the browser accepts 4 by its existing vote, with no browser change
 
 ### Requirement: No guessed count
-The system SHALL return no count, and no pocket, when the model marks any pocket `unclear`, sees the foil side, sees no strip or more than one, gives a pocket list that does not match its rows times columns or repeats a pocket, or gives no valid tool answer. `strips` SHALL still carry the number of strips seen.
+The system SHALL return no count, and no pocket, when the model marks any pocket `unclear`, sees the foil side, sees no strip or more than one, gives a pocket list that does not match its rows times columns or repeats a pocket, or gives no valid JSON object. `strips` SHALL still carry the number of strips seen.
 
 #### Scenario: One unclear pocket
 - **WHEN** the model marks 9 pockets clearly and 1 `unclear`
@@ -62,11 +113,11 @@ The system SHALL return no count, and no pocket, when the model marks any pocket
 - **THEN** the result has no `count` and the reason `inconsistent` is logged
 
 #### Scenario: No valid answer
-- **WHEN** the model answers in plain text, or with a tool answer missing a required field
+- **WHEN** the model answers in plain text with no JSON object, or with an object missing a required field
 - **THEN** the result has no `count` and the reason `bad_answer` is logged
 
 ### Requirement: Vision model reading logged
-For each check with this detector the existing `flow=strip` line SHALL also carry the model id, the side, the strips, rows and columns, the numbers of pill, empty and unclear pockets, and, when there is no count, a reason from `not_set`, `down`, `rate_limited`, `unavailable`, `unclear`, `foil`, `strips`, `inconsistent`, `bad_answer` or `nothing_found`. It SHALL hold no image, no key and no text written by the model.
+For each check with this detector the existing `flow=strip` line SHALL also carry the model id, the side, the strips, rows and columns, whether the picture was cropped, the sharpness, the numbers of pill, empty and unclear pockets, and, when there is no count, a reason from `not_set`, `rate_limited`, `unavailable`, `blurry`, `unclear`, `foil`, `strips`, `inconsistent`, `bad_answer` or `nothing_found`. It SHALL hold no image, no key and no text written by the model.
 
 #### Scenario: Counted reading logged
 - **WHEN** a check counts 4 pills and 6 empty pockets on a 2 by 5 strip
@@ -75,6 +126,10 @@ For each check with this detector the existing `flow=strip` line SHALL also carr
 #### Scenario: Refused reading logged
 - **WHEN** a check finds 1 unclear pocket
 - **THEN** the line has unclear 1 and the reason `unclear`
+
+#### Scenario: Blurry frame logged
+- **WHEN** a frame is not sent for being too blurry
+- **THEN** the line has the frame's sharpness and the reason `blurry`, and no model id
 
 #### Scenario: Nothing but numbers and names
 - **WHEN** any check is logged

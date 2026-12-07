@@ -136,7 +136,7 @@ The system SHALL accept a count of the full pockets it can see only when the who
 - **THEN** 0 is the count
 
 ### Requirement: Pills found by name
-The system SHALL support a pocket detector that finds tablets and capsules by name on any kind of strip, with no model trained on that strip: `sam3` (SAM 3 concept segmentation on Roboflow, which outlines every "pill" and every "blister pack"), behind the pocket-detector adapter and chosen with `POCKET_DETECTOR=sam3`. Its reply SHALL be turned into the result every pocket detector gives (the strip outline, the full pockets and the empty pockets), together with how many strips it outlined. Only pills that lie inside the strip outline SHALL be counted, so that loose pills and pictures of pills on a box are left out, and pills below a confidence of 0.7 SHALL be dropped. When more than one strip is outlined, or none, no strip and no pockets SHALL be returned. The detector SHALL NOT be the default until it has passed the trial in `design.md`.
+The system SHALL support a pocket detector that finds tablets and capsules by name on any kind of strip, with no model trained on that strip: `sam3` (SAM 3 concept segmentation on Roboflow, which outlines every "capsule", every "pill" and every "blister pack"), behind the pocket-detector adapter and chosen with `POCKET_DETECTOR=sam3`. Its reply SHALL be turned into the result every pocket detector gives (the strip outline, the full pockets and the empty pockets), together with how many strips it outlined. Only pills that lie inside the strip outline SHALL be counted, so that loose pills and pictures of pills on a box are left out, and anything below a confidence of 0.7 SHALL be dropped. When at least one "capsule" lies inside the outline at 0.7 or more, those capsules SHALL be the full pockets and the "pill" detections SHALL NOT be used; otherwise the "pill" detections SHALL be. When more than one strip is outlined, or none, no strip and no pockets SHALL be returned. The detector SHALL NOT be the default until it has passed the trial in `design.md`.
 
 #### Scenario: Pills on the strip
 - **WHEN** `sam3` is chosen and a whole strip with 6 capsules is shown with 3 loose capsules beside it
@@ -149,6 +149,18 @@ The system SHALL support a pocket detector that finds tablets and capsules by na
 #### Scenario: Used pockets below the bar
 - **WHEN** used pockets are detected with a confidence below 0.7
 - **THEN** they are not counted as full
+
+#### Scenario: Capsules found by name
+- **WHEN** a strip of 10 pockets holds 4 green capsules and 6 used pockets, "capsule" gives 4 capsules at 0.92 to 0.93 and nothing else at 0.7 or more, and "pill" gives 4 at 0.55 or less
+- **THEN** 4 full pockets are returned
+
+#### Scenario: Used pockets named a capsule
+- **WHEN** "capsule" also marks used pockets, at 0.51 to 0.59
+- **THEN** they are not counted, and only the 2 capsules at 0.84 or more are
+
+#### Scenario: Tablets fall back to pill
+- **WHEN** "capsule" finds nothing at 0.7 or more inside the outline of a strip of 25 tablets
+- **THEN** the "pill" detections inside the outline at 0.7 or more are the full pockets
 
 #### Scenario: More than one strip
 - **WHEN** two strips are outlined in the frame

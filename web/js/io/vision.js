@@ -125,23 +125,48 @@ export async function readCloud(frames, used, post, encode = (picture) => toJpeg
   return { lines, reading: agree(lines.map(extractFields)) };
 }
 
-// Two of the sharpest frames must agree: on the full pockets of a whole strip (count), or on the number of
-// used, empty pockets (empty) for a model that cannot see full ones. No empty pocket is not reported:
-// it cannot be told apart from no strip in view. `strips` is the most strip outlines either frame showed
-// (0 from a detector that outlines none), so the app can ask to see just one.
+// The two sharpest frames first: when both show the same number, that is the answer. When they differ, up to two
+// more are asked, and a number counts only if at least two frames show it and no other number has as many
+// (pill-count-flow). `count` is the full pockets of a whole strip, or a pill_present / no model's own count (which
+// needs no strip outline); `empty` is the used pockets, for a model that cannot see full ones. No empty pocket is
+// not reported: it cannot be told apart from no strip in view. `strips` is the most outlines either frame showed
+// (0 from a detector that outlines none), so the app can ask to see just one. With neither, `why` says what to
+// tell the person: 'unavailable' (the service), 'nothing_found', 'disagree', 'few_frames', or null when something
+// was seen but not a whole strip.
+const FRAMES_ASKED = 4;
+const sawPockets = (f) => f != null && (f.full?.length > 0 || f.empty?.length > 0 || Number.isInteger(f.count));
+
 export async function countFrames(frames, used, post) {
-  if (used.length < 2) return { count: null, empty: null, strips: 0 };
+  if (used.length < 2) return { count: null, empty: null, strips: 0, why: 'few_frames' };
   const size = { width: frames[0].width, height: frames[0].height };
+  const votes = { count: new Map(), empty: new Map() };
+  const vote = (kind, n) => { if (n != null) votes[kind].set(n, (votes[kind].get(n) ?? 0) + 1); };
+  const ranked = (kind) => [...votes[kind].values()].sort((a, b) => b - a);
+  const decided = (kind) => { const [top = 0, next = 0] = ranked(kind); return top >= 2 && top > next; };
+  const outOfReach = (kind, left) => { const [top = 0, next = 0] = ranked(kind); return top >= 2 && top > next + left; };
+  const winner = (kind) => (decided(kind) ? [...votes[kind]].sort((a, b) => b[1] - a[1])[0][0] : null);
   const found = [];
-  for (const index of used.slice(0, 2)) found.push(await post(frames[index]));
-  // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
-  const counts = found.map((f) => (Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size)));
-  const empties = found.map((f) => f?.empty?.length ?? null);
-  return {
-    count: counts[0] !== null && counts[0] === counts[1] ? counts[0] : null,
-    empty: empties[0] > 0 && empties[0] === empties[1] ? empties[0] : null,
-    strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)),
-  };
+  const order = used.slice(0, FRAMES_ASKED);
+  for (const [i, index] of order.entries()) {
+    const f = await post(frames[index]);
+    found.push(f);
+    // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
+    vote('count', Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size));
+    vote('empty', f?.empty?.length > 0 ? f.empty.length : null);
+    if (i === 1) {
+      const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && votes.empty.size === 1 && decided('empty');
+      if (agree || !found.some(sawPockets)) break; // two frames that agree, or two that saw nothing: more would not help
+    } else if (i > 1 && (outOfReach('count', order.length - i - 1) || (votes.count.size === 0 && outOfReach('empty', order.length - i - 1)))) break;
+  }
+  const count = winner('count');
+  const empty = winner('empty');
+  let why = null;
+  if (count === null && empty === null) {
+    if (found.some((f) => f == null)) why = 'unavailable';
+    else if (!found.some(sawPockets)) why = 'nothing_found';
+    else if (votes.count.size) why = 'disagree';
+  }
+  return { count, empty, strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)), why };
 }
 
 // Reads every copy upright and keeps what it finds. A strip can print the name along its length and the

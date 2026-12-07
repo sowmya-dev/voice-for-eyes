@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setup, reading } from './helpers.js';
 import { countRequestTitle } from '../js/ui/render.js';
+import { render } from '../js/core/templates.js';
 
 const strings = JSON.parse(readFileSync(new URL('../strings.json', import.meta.url), 'utf8'));
 const CANT = { count: null, empty: null, strips: 1 };
@@ -191,5 +192,74 @@ test('Request screen: each count request has its own heading in every language, 
   for (const lang of ['hi', 'te', 'kn']) {
     const titles = ['show_strip', 'one_strip', 'show_print'].map((cue) => countRequestTitle({ cue }, strings[lang]));
     assert.ok(titles.every(Boolean) && new Set(titles).size === 3, `${lang}: ${titles}`);
+  }
+});
+
+// ---------- pill-count-flow: Reason for no count ----------
+const WHY = (why) => ({ count: null, empty: null, strips: 1, why });
+const TITLES = ['clearSideTitle', 'steadyTitle'];
+
+test('Counting service not working: says so, asks someone to count, and does not ask to show the strip again', async () => {
+  const t = setup({ readings: [reading()], counts: [WHY('unavailable')] });
+  await t.hear('How many are left?');
+  assert.equal(t.countCalls(), 1, 'looking again cannot help a service that is down');
+  assert.equal(times(t, /^The counting service is not available right now\. Please ask someone to count them\.$/), 1);
+  assert.equal(times(t, SHOW) + times(t, /show the side|hold the strip still|hold still/i), 0);
+  assert.equal(times(t, /\d+ tablets|should be left/), 0);
+  assert.equal(t.view().screen, '1');
+});
+
+test('Nothing found asks for the clear side: states no number, and looks once more', async () => {
+  const t = setup({ readings: [reading()], counts: [WHY('nothing_found')] });
+  await t.hear('How many are left?');
+  assert.equal(times(t, /^I can't see any tablets\. Please show the side where the tablets show through clear plastic, and hold it still in good light\.$/), 1);
+  assert.ok(t.views.find((v) => v.cue === 'count_clear_side'));
+  assert.equal(t.countCalls(), 2, 'one more look after the request');
+  assert.equal(times(t, /\d+ tablets|should be left/), 0);
+});
+
+test('Frames disagree asks to hold still, and looks once more', async () => {
+  const t = setup({ readings: [reading()], counts: [WHY('disagree'), { count: 4, empty: null, strips: 1 }] });
+  await t.hear('How many are left?');
+  assert.equal(times(t, /^I got different numbers\. Please hold the strip still, in good light\.$/), 1);
+  assert.ok(t.views.find((v) => v.cue === 'count_steady'));
+  assert.equal(times(t, /I can see 4 tablets/), 1, 'the second look counts it');
+});
+
+test('Too few frames asks for steadiness and light', async () => {
+  const t = setup({ readings: [reading()], counts: [WHY('few_frames')] });
+  await t.hear('How many are left?');
+  assert.equal(times(t, /^The picture was too blurry\. Please hold still and use more light\.$/), 1);
+  assert.ok(t.views.find((v) => v.cue === 'count_steady'));
+  assert.equal(times(t, /\d+ tablets|should be left/), 0);
+});
+
+test('Still no count after the one request: says it cannot count, asks someone, returns to the start', async () => {
+  const t = setup({ readings: [reading()], counts: [WHY('nothing_found')] });
+  await t.hear('How many are left?');
+  assert.match(t.said.at(-1).text, /^I can't count the tablets\. Please ask someone to count them\.$/);
+  assert.equal(t.view().screen, '1');
+  t.clear();
+  await t.hear('How many are left?');
+  assert.equal(times(t, /show the side where the tablets/), 0, 'one request for a strip in a session');
+});
+
+test('Reason in another language: every new sentence and heading exists in Hindi, Telugu and Kannada', () => {
+  for (const lang of ['hi', 'te', 'kn']) {
+    const titles = TITLES.map((key) => strings[lang][key]);
+    assert.ok(titles.every(Boolean) && new Set(titles).size === 2, `${lang}: ${titles}`);
+    assert.equal(countRequestTitle({ cue: 'count_clear_side' }, strings[lang]), strings[lang].clearSideTitle);
+    assert.equal(countRequestTitle({ cue: 'count_steady' }, strings[lang]), strings[lang].steadyTitle);
+  }
+  assert.equal(countRequestTitle({ cue: 'count_clear_side' }, strings.en), 'Show me the side with the tablets');
+  assert.equal(countRequestTitle({ cue: 'count_steady' }, strings.en), 'Hold the strip still');
+});
+
+test('Reason in another language: the request to show the clear side is spoken in Hindi, and is not the English one', () => {
+  const hindi = render({ id: 'count.turn_strip' }, 'hi');
+  assert.match(hindi, /गोली/);
+  assert.notEqual(hindi, render({ id: 'count.turn_strip' }, 'en'));
+  for (const id of ['count.why_unavailable', 'count.hold_still', 'count.hold_still_light']) {
+    for (const lang of ['hi', 'te', 'kn']) assert.notEqual(render({ id }, lang), render({ id }, 'en'), `${id} ${lang}`);
   }
 });

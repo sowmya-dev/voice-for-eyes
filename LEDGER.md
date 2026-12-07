@@ -114,3 +114,7 @@ A "yes" said after the 8-second wait, while the warning is already repeating, is
 - `scripts/log-report.py` writes `raw.jsonl` and `report.md` to `LOG_REPORT_DIR` (from `.env`). `LOG_SINKS=docker,syslog` + `LOG_SYSLOG_ADDRESS` adds remote syslog.
 - Sarvam chat rate is **unverified** (sources conflict); its cost shows as `rate_unverified`. Google free tier and Roboflow plan credits are not modelled. F1/recall/confusion matrix deferred.
 - Not run: rebuilt Docker (daemon was down); the report was checked on a sample log.
+
+## pill-count-flow (2026-12-06)
+Change `openspec/changes/pill-count-flow/`, all four tasks done. A confidence setting for `pill_present`/`no` (`POCKET_CONFIDENCE`, default 0.7, unchanged behaviour), a frame vote when the first two frames differ, a stated reason when there is no count (`why`: unavailable, nothing_found, disagree, few_frames) and one `flow=strip` log line with every kept and dropped confidence. Backend 130 passed, web all passing (`cleanup.test.js` needs `@techstark/opencv-js`, not installed here).
+**Finding that matters:** the trained Roboflow model finds no `pill_present`/`no` pocket on the clear-front green-capsule strip even at confidence 0.05, so this change cannot make that strip count; it needs training photos of such strips (Roboflow), or SAM 3, which finds the 4 capsules at 0.55 but cannot be told apart from used pockets by a bar (see the design's Open decisions). Not tested live by a person.

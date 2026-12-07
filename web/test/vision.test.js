@@ -148,21 +148,21 @@ test('Counted from colour frames: the two sharpest original frames are sent and 
 
 test('Frames disagree: no count is accepted', async () => {
   assert.equal((await countFrames(colourFrames, [0, 1], async (f) => pockets(f.i ? 5 : 4))).count, null);
-  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => null), { count: null, empty: null, strips: 0 });
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => null), { count: null, empty: null, strips: 0, why: 'unavailable' });
 });
 
 // A model with only used-cell detections (no strip, no full pockets): empty pockets must agree too.
 const used = (n) => ({ strip: null, full: [], empty: Array(n).fill(box) });
 
 test('Empty pockets agree: reported with no full-pocket count', async () => {
-  for (const n of [1, 3, 9]) assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => used(n)), { count: null, empty: n, strips: 0 });
+  for (const n of [1, 3, 9]) assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => used(n)), { count: null, empty: n, strips: 0, why: null });
 });
 
 test('Empty pockets disagree, or none seen: nothing reported', async () => {
   assert.equal((await countFrames(colourFrames, [0, 1], async (f) => used(f.i ? 2 : 3))).empty, null);
   assert.equal((await countFrames(colourFrames, [0, 1], async () => used(0))).empty, null, 'no empty pocket may mean no strip in view');
   assert.equal((await countFrames(colourFrames, [0, 1], async (f) => (f.i ? null : used(2)))).empty, null);
-  assert.deepEqual(await countFrames(colourFrames, [0], async () => used(2)), { count: null, empty: null, strips: 0 }, 'two frames are needed');
+  assert.deepEqual(await countFrames(colourFrames, [0], async () => used(2)), { count: null, empty: null, strips: 0, why: 'few_frames' }, 'two frames are needed');
 });
 
 test('No outline, no count: pills pointed at with no strip outline are not a count', () => {
@@ -171,17 +171,17 @@ test('No outline, no count: pills pointed at with no strip outline are not a cou
 
 test('the number of strips a detector outlined is passed on', async () => {
   const several = { strip: null, full: [], empty: [], strips: 2 };
-  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => several), { count: null, empty: null, strips: 2 });
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => several), { count: null, empty: null, strips: 2, why: 'nothing_found' });
   assert.equal((await countFrames(colourFrames, [0, 1], async (f) => (f.i ? several : pockets(4)))).strips, 2, 'either frame seeing two is enough');
   assert.equal((await countFrames(colourFrames, [0, 1], async () => pockets(4))).strips, 0, 'a detector that outlines no strips reports none');
-  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => ({ ...pockets(4), strips: 1 })), { count: 4, empty: null, strips: 1 });
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => ({ ...pockets(4), strips: 1 })), { count: 4, empty: null, strips: 1, why: null });
 });
 
 // A pill_present / no model: the server sends its count, with no strip outline (decision 22).
 const marked = (pills, empties) => ({ strip: null, full: Array(pills).fill(box), empty: Array(empties).fill(box), count: pills });
 
 test('Pockets with and without a pill: the pill_present pockets are the count, with no strip outline', async () => {
-  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => marked(6, 4)), { count: 6, empty: 4, strips: 0 });
+  assert.deepEqual(await countFrames(colourFrames, [0, 1], async () => marked(6, 4)), { count: 6, empty: 4, strips: 0, why: null });
   assert.equal((await countFrames(colourFrames, [0, 1], async (f) => marked(f.i ? 6 : 5, 4))).count, null, 'the frames must still agree');
 });
 
@@ -194,4 +194,62 @@ test('Browser waits as long as the server: a label read longer than a decide or 
   assert.equal(agentWaitMs('decide'), 4500);
   assert.equal(agentWaitMs('word'), 4500);
   assert.ok(agentWaitMs('label') > 10000, 'past the 10 s label limit on the server');
+});
+
+// ---------- pill-count-flow: Count by vote across frames ----------
+const fourFrames = [0, 1, 2, 3].map((i) => ({ i, width: 1280, height: 720, data: new Uint8ClampedArray(4) }));
+const asked = (...replies) => { const sent = []; const post = async () => replies[sent.push(1) - 1]; post.sent = sent; return post; };
+
+test('First two frames agree: the count is theirs and no more frames are asked', async () => {
+  const post = asked(marked(4, 6), marked(4, 6), marked(9, 0), marked(9, 0));
+  const result = await countFrames(fourFrames, [0, 1, 2, 3], post);
+  assert.deepEqual([result.count, result.empty, result.why], [4, 6, null]);
+  assert.equal(post.sent.length, 2);
+});
+
+test('More frames settle a disagreement: 4, 5, 4, 4 gives 4', async () => {
+  const post = asked(marked(4, 6), marked(5, 6), marked(4, 6), marked(4, 6));
+  assert.equal((await countFrames(fourFrames, [0, 1, 2, 3], post)).count, 4);
+  assert.equal(post.sent.length, 4, 'a fourth frame is asked while 4 could still be tied');
+});
+
+test('No clear winner: 4, 5, 4, 5 gives no count and says the frames disagree (used pockets that agree still count)', async () => {
+  const result = await countFrames(fourFrames, [0, 1, 2, 3], asked(marked(4, 0), marked(5, 0), marked(4, 0), marked(5, 0)));
+  assert.equal(result.count, null);
+  assert.equal(result.why, 'disagree');
+});
+
+test('Frame with no pockets does not vote: 4, none, 4 gives 4 after three frames', async () => {
+  const post = asked(marked(4, 6), pockets(0), marked(4, 6), marked(9, 9));
+  assert.equal((await countFrames(fourFrames, [0, 1, 2, 3], post)).count, 4);
+  assert.equal(post.sent.length, 3, 'the third frame puts 4 out of reach');
+});
+
+test('Too few usable frames: no count, and the model is not asked', async () => {
+  const post = asked(marked(4, 6));
+  assert.deepEqual(await countFrames(fourFrames, [2], post), { count: null, empty: null, strips: 0, why: 'few_frames' });
+  assert.equal(post.sent.length, 0);
+});
+
+test('Empty pockets decided the same way: 6, 7, 6, 6 gives 6 used', async () => {
+  const result = await countFrames(fourFrames, [0, 1, 2, 3], asked(used(6), used(7), used(6), used(6)));
+  assert.deepEqual([result.count, result.empty, result.why], [null, 6, null]);
+});
+
+test('why: the service failing, nothing seen, and a strip cut off', async () => {
+  const failed = await countFrames(fourFrames, [0, 1, 2, 3], asked(null, null));
+  assert.equal(failed.why, 'unavailable');
+  const flaky = await countFrames(fourFrames, [0, 1, 2, 3], asked(marked(4, 0), null, marked(5, 0), null));
+  assert.deepEqual([flaky.count, flaky.why], [null, 'unavailable'], 'one lost reply and no winner is a failing service');
+  const post = asked(pockets(0), pockets(0), pockets(0), pockets(0));
+  assert.equal((await countFrames(fourFrames, [0, 1, 2, 3], post)).why, 'nothing_found');
+  assert.equal(post.sent.length, 2, 'two frames that saw nothing are enough');
+  const cut = { strip: { x: 0, y: 0, w: 1280, h: 720 }, full: [box, box], empty: [] }; // touches the frame edge: not a whole strip
+  const partial = await countFrames(fourFrames, [0, 1, 2, 3], asked(cut, cut, cut, cut));
+  assert.deepEqual([partial.count, partial.why], [null, null], 'pockets were seen, so it is neither nothing nor a disagreement');
+});
+
+test('Frames disagree on the count but agree on the used pockets: the used pockets are still reported', async () => {
+  const result = await countFrames(fourFrames, [0, 1, 2, 3], asked(marked(4, 6), marked(5, 6), marked(4, 6), marked(5, 6)));
+  assert.deepEqual([result.count, result.empty, result.why], [null, 6, null], 'the printed-total route can still work it out');
 });

@@ -7,6 +7,7 @@ import { renderSegments } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
 import { classify } from './expiry.js';
 import { blankView } from './contract.js';
+import { emptyReading } from './label.js';
 import { createAgentClient } from './agent-client.js';
 import { createLabelSession } from './label-session.js';
 import { createOffers } from './offers.js';
@@ -185,10 +186,19 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
       return offerNext(entry.reading, turn);
     }
     look(ctx.asked);
-    const { reading: label } = await capture();
-    if (stale(turn)) return;
+    // Count first: the label is not read for this answer (vision-model-pill-count). A label read earlier still speaks first.
+    // With no label read, a stand-in entry keeps the one-request rule and the count for this strip.
+    state.label ??= { reading: emptyReading(), at: ports.now(), count: undefined, counting: null, countTried: false, countAsked: false };
+    const label = state.label.reading;
     let result = await countOnce();
     let counted = countFrom(result, labelNow(label));
+    // Used pockets seen but not how many the strip holds: one silent read of the label for the printed pack size.
+    if (!counted && ports.countTablets && result?.empty != null && !(result.strips > 1) && !labelNow(label).packCount) {
+      await capture();
+      if (stale(turn)) return;
+      counted = countFrom(result, labelNow(label));
+    }
+    if (stale(turn)) return;
     // One request for a strip in a session. Asked again about the same strip, the app has just looked again
     // and answers honestly with no request. With no counter available, or a counting service that is not
     // working, asking cannot help at all (pill-count-flow).

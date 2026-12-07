@@ -1,7 +1,7 @@
 // Counting with OCR and the blister model together: printed total minus the used cells. Varied local data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, reading } from './helpers.js';
+import { setup, reading, expired } from './helpers.js';
 
 const usedCells = (n) => ({ count: null, empty: n });
 const said = (t, pattern) => t.said.some((s) => pattern.test(s.text));
@@ -65,4 +65,32 @@ test('After "I took one" the worked-out count is read again', async () => {
   t.clear();
   await t.hear('How many are left?');
   assert.ok(said(t, /so 7 should be left/), t.text());
+});
+
+// ---------- count without reading the label (vision-model-pill-count) ----------
+test('Asked for the count: counted at once, no label read', async () => {
+  const t = setup({ readings: [reading()], counts: [{ count: 4 }] });
+  await t.hear('How many are left?');
+  assert.ok(said(t, /I can see 4 tablets/), t.text());
+  assert.equal(t.captures(), 0, 'no label read');
+  assert.ok(!t.screensAtRead.includes('reading'));
+});
+
+test('Used pockets, pack size on the one silent read: worked out with no request', async () => {
+  const t = setup({ readings: [reading({ packCount: 10 })], counts: [usedCells(3)] });
+  await t.hear('How many are left?');
+  assert.equal(t.captures(), 1, 'one label read');
+  assert.ok(said(t, /holds 10\. I can see 3 used, so 7 should be left/), t.text());
+  assert.ok(!said(t, /Show me the side/), t.text());
+});
+
+test('Label read earlier: its warning comes first and the label is not read again', async () => {
+  const t = setup({ readings: [expired()], counts: [{ count: 4 }] });
+  await t.hear('What is this tablet?');
+  const reads = t.captures();
+  t.clear();
+  await t.hear('How many are left?');
+  assert.equal(t.captures(), reads);
+  assert.match(t.said[0].text, /expired/);
+  assert.match(t.text(), /I can see 4 tablets/);
 });

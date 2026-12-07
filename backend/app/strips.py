@@ -1,4 +1,4 @@
-"""/api/vision/fallback: strip detection on Roboflow, a trained model or SAM 3, and the pocket detector adapters."""
+"""/api/vision/fallback: strip detection on Roboflow, a trained model, SAM 3 or a vision model, and the pocket detector adapters."""
 from fastapi import APIRouter
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
@@ -7,6 +7,7 @@ from . import health
 from .config import MAX_IMAGE_CHARS, Engine, env, flow, log, pick, size_of, warned
 from .guard import too_many_calls
 from .metrics import meter, note
+from .pocket_reader import read_pockets, vlm_problem
 
 router = APIRouter()
 
@@ -206,15 +207,20 @@ WHY_ERROR = {"key_not_set": "not_set"}  # the other errors (off, not_configured,
 
 @router.post("/api/vision/fallback")
 async def vision_fallback(request: ImageRequest):
-    m = meter("roboflow-sam3" if pocket_detector() == "sam3" else "roboflow-model")
+    m = meter({"sam3": "roboflow-sam3", "vlm": "openrouter"}.get(pocket_detector(), "roboflow-model"))
     result = await find_pockets(request)
     kept, dropped, model = (result.pop(k, None) for k in ("kept", "dropped", "model"))  # for the log, not the reply
+    reading = result.pop("reading", None)  # the vision model's numbers and reason: also for the log only
     found = {"strip": result.get("strip") is not None, "full": len(result.get("full", [])), "empty": len(result.get("empty", [])),
              **{k: result[k] for k in ("count", "strips") if k in result}} if "error" not in result else result
     # Why there is nothing, for the log: only numbers, classes and reasons, never an image, key or text.
     why = WHY_ERROR.get(result["error"], result["error"]) if "error" in result else None if found["full"] or found["empty"] else "nothing_found"
-    flow("strip", meter=m, detector=pocket_detector(), model=model, bar=pocket_bar(), kept=kept or [], dropped=dropped or [], why=why,
-         image_bytes=size_of(request.imageJpeg), **found)
+    if reading:
+        why = reading.pop("why")
+        fields = {**found, **reading}  # the reading's own pill, empty and unclear numbers say more than the pockets returned
+    else:
+        fields = {"model": model, "bar": pocket_bar(), "kept": kept or [], "dropped": dropped or [], **found}
+    flow("strip", meter=m, detector=pocket_detector(), why=why, image_bytes=size_of(request.imageJpeg), **fields)
     return result
 
 
@@ -238,4 +244,7 @@ POCKET_DETECTORS = {
     "roboflow": Engine(roboflow_problem, detect_strip),
     # Chosen with POCKET_DETECTOR=sam3, never the default: alone it was wrong on 1 of 10 strips (see test_sam3.py).
     "sam3": Engine(lambda: ("down" if health.is_down("roboflow") else None) if env("ROBOFLOW_PRIVATE_API_KEY") else "key_not_set", detect_with_sam3),
+    # Chosen with POCKET_DETECTOR=vlm, never the default until it passes the gate (vision-model-pill-count decision 5).
+    # OpenRouter has no health check, so the only problem it can name is a missing key.
+    "vlm": Engine(vlm_problem, read_pockets),
 }

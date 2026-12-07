@@ -38,7 +38,7 @@ const saveSettings = () => {
 };
 
 const strings = await fetch('/strings.json').then((r) => r.json());
-let status = { voice: false, cloud: false, visionFallback: false, textReader: 'device', keys: {}, reachable: false };
+let status = { voice: false, cloud: false, visionFallback: false, textReader: 'device', keys: {}, countKey: 'roboflow', reachable: false };
 let view = blankView('en');
 const flags = { camera: null, mic: null, voice: null, ocr: 'loading', noVoice: false, needsTap: false, reading: false };
 const ui = { settings, panel: 'answer', muted: false, torchOn: false, partial: '', keyNotSet: false, notices: [], cameraState: 'off', banner: null };
@@ -55,6 +55,7 @@ const renderer = createRenderer({ onAction });
 // is logged and never reaches the conversation.
 const keyBanner = createKeyBanner({
   keys: () => status.keys,
+  countKey: () => status.countKey,
   timer: (ms, fn) => {
     const id = setTimeout(fn, ms);
     return () => clearTimeout(id);

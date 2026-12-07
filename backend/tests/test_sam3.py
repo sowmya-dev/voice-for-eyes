@@ -171,5 +171,5 @@ def test_sam3_without_the_key_or_failing(monkeypatch):
 
 
 def test_every_detector_keeps_the_adapter_shape():
-    assert set(strips.POCKET_DETECTORS) == {"roboflow", "sam3"}
+    assert set(strips.POCKET_DETECTORS) == {"roboflow", "sam3", "vlm"}
     assert all(isinstance(engine, config.Engine) for engine in strips.POCKET_DETECTORS.values())

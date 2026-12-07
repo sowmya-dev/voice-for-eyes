@@ -143,7 +143,7 @@ test('Tablet taken: the remembered count is forgotten', async () => {
   const reads = t.captures();
   t.clear();
   await t.hear('How many are left?');
-  assert.ok(t.captures() > reads, 'the camera is read again');
+  assert.equal(t.captures(), reads, 'a count does not read the label');
   assert.match(t.said[0].text, /I can see 3 tablets/);
 });
 

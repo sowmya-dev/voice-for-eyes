@@ -126,13 +126,12 @@ test('asked again, and now it can be counted: the count is given with no request
   assert.match(t.said[0].text, /I can see 6 tablets/);
 });
 
-test('a different strip gets its own one request', async () => {
+test('a count does not read the label, so one request stands for the session until "start over"', async () => {
   const t = setup({ readings: [reading(), reading({ name: 'Crocin' })], counts: [CANT] });
   await t.hear('How many are left?');
   await t.hear('How many are left?');
-  assert.equal(times(t, SHOW), 2, 'the second question read a different strip');
-  await t.hear('How many are left?');
-  assert.equal(times(t, SHOW), 2);
+  assert.equal(times(t, SHOW), 1);
+  assert.equal(t.captures(), 0, 'no label was read');
 });
 
 test('"start over" forgets that the strip was asked about', async () => {

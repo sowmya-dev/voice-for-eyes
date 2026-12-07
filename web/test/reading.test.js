@@ -9,7 +9,7 @@ const cutLeft = () => noExpiry({ lines: [{ text: 'Dolo 650', score: 0.9, box: { 
 const screens = (t) => t.views.map((v) => v.screen);
 
 test('a question that needs the label moves to the reading screen before anything is read', async () => {
-  for (const question of ['What is this tablet?', 'When does it expire?', 'What is the dosage?', 'How many are left?', 'I just took one', 'Is this safe for me?', 'How much protein is in this?']) {
+  for (const question of ['What is this tablet?', 'When does it expire?', 'What is the dosage?', 'I just took one', 'Is this safe for me?', 'How much protein is in this?']) {
     const t = setup();
     await t.hear(question);
     assert.equal(t.screensAtRead[0], 'reading', question);

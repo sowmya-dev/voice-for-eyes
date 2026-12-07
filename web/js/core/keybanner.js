@@ -24,12 +24,14 @@ const NAME_OF = {
 export const BANNER_MS = 5000;
 
 // keys(): the server's yes or no per key; an unknown key (no server) is never treated as missing.
+// countKey(): the key tablet counting needs now (the server names it by the chosen detector); default roboflow.
 // timer(ms, fn) returns a cancel function. onChange(operations or null) redraws.
-export function createKeyBanner({ keys, timer, onChange }) {
+export function createKeyBanner({ keys, countKey, timer, onChange }) {
   let shown = null;
   let cancel = null;
   return function using(operation) {
-    if (keys()?.[KEY_OF[operation]] !== false) return;
+    const key = operation === 'tablet_counting' ? countKey?.() ?? KEY_OF[operation] : KEY_OF[operation];
+    if (keys()?.[key] !== false) return;
     if (!shown?.includes(operation)) shown = [...(shown ?? []), operation];
     cancel?.();
     cancel = timer(BANNER_MS, () => {

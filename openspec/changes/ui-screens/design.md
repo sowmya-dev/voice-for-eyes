@@ -11,10 +11,13 @@ All decisions are **Proposed** until reviewed, except where marked.
 - **Plain English:** Screens copy the export's layout, tokens and wording. The design-canvas wrappers are dropped.
 - **Pseudo-technical:** `strip <x-dc>, <helmet>, support.js; replace hex values with var(--token); keep the CSS-only responsive rules`
 
-### 2. Plain HTML, no framework for now
-- **Status:** Proposed
-- **Plain English:** The export is plain markup, so the screens stay plain HTML, CSS and JavaScript served by nginx. The export's React mapping is kept for later.
-- **Pseudo-technical:** `web/index.html + web/screens/*.html templates or one page that swaps <main> per screen; components per voai-spec.md section 12 as plain functions`
+### 2. React for the screens
+- **Status:** Proposed (user, issue #42: the UI must be written in React; replaces "plain HTML, no framework for now"). The sub-decisions below were settled with the user on 2026-12-08 and become Agreed with this design.
+- **Plain English:** The screens are React components, following the export's React mapping. The voice, safety, label and device code stays plain JavaScript and does not import React or Redux. It is ported one screen at a time. The camera video, the screen-reader live regions and the per-frame detection overlay stay outside React state.
+- **Pseudo-technical:** `web/js/ui/*.jsx: <App> reads screen state (decision 3) from a Redux Toolkit store fed by the existing View (core/contract.js); one component per screen; shared components per voai-spec.md section 12; core/ and io/ stay React-free; <video>, #announce, #keyStatus and the overlay are not rendered from store state`
+- **Build:** `esbuild` in `web/build.js` adds JSX and a minified bundle (no Vite). Plain JS/JSX, no TypeScript.
+- **Tests:** pure helpers (`countRequestTitle`, `serviceRows`) move to a plain `.js` file; components get Testing Library and happy-dom tests under `node --test`.
+- **Budget (low bandwidth):** first-load gzipped JS is no bigger than today's (149,949 bytes at nginx's compression level). React and react-dom add about 65 KB and Redux Toolkit about 15 KB; minifying and bundling the app code and loading the reply text of the other languages on demand pay for them (144,044 bytes measured). Details and the requirements are in the `react-ui` change. Serving fixes are issue #43.
 
 ### 3. One screen state machine
 - **Status:** Proposed

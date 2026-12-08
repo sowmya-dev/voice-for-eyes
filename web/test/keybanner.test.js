@@ -135,7 +135,7 @@ test('Screen reader: a polite status announces the banner, the app voice never s
   assert.match(html, /<div id="keyBanner" class="key-banner" aria-hidden="true"><\/div>/);
   const { s } = await request('what is this medicine', NONE);
   assert.doesNotMatch(s.text(), /Key not set/);
-  const render = read('../js/ui/render.js');
+  const render = read('../js/ui/shell.js');
   const keyBanner = render.slice(render.indexOf('function keyBanner'));
   assert.doesNotMatch(keyBanner.slice(0, keyBanner.indexOf('\n  }')), /focus/);
   assert.match(read('../styles.css'), /\.key-banner \{[^}]*pointer-events: none;/);

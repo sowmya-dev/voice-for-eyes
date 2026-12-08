@@ -3,7 +3,7 @@
 // All hardware and network access comes in through `ports`, so whole conversations run in tests.
 import { route, namedLanguage, isConfirm, parseCommand, likelyAspect, clean, agrees, confirmsRisk } from './intent.js';
 import { detectLanguage, nextLanguage, replyLanguage } from './language.js';
-import { renderSegments } from './templates.js';
+import { loadReplyText, renderSegments } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
 import { classify } from './expiry.js';
 import { blankView } from './contract.js';
@@ -419,16 +419,17 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   const MEDICINE_ASPECTS = ['all', 'expiry', 'composition', 'describe', 'detail', 'count', 'text'];
 
   // The reply language follows the spoken one; Hindi stands in for a language we cannot voice, and the user is told once.
-  function follow(spoken) {
+  async function follow(spoken) {
     state.spoken = spoken;
     state.lang = replyLanguage(spoken);
+    await loadReplyText(state.lang);
     if (state.lang === spoken || state.told.has(spoken)) return [];
     state.told.add(spoken);
     return [seg('lang.fallback')];
   }
 
   async function setLanguage(code, turn) {
-    const notice = follow(code);
+    const notice = await follow(code);
     state.pinned = true;
     state.speechLang = code;
     ports.setSpeechLanguage?.(code); // recognition is set to the named language
@@ -468,7 +469,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     state.holdNotice = urgent;
     // Short Latin-script replies such as "yes" or "Avunu" do not switch the language.
     if (!state.pinned && !isConfirm(said) && (clean(said).split(' ').length > 2 || /[^\u0000-\u007f]/.test(said))) {
-      const notice = follow(nextLanguage(state.spoken, detectLanguage(said, sttLang, probability), null));
+      const notice = await follow(nextLanguage(state.spoken, detectLanguage(said, sttLang, probability), null));
       // Automatic recognition writes Indian languages in English letters, so once one is found, recognition
       // is set to it and later questions come back in its own script.
       if (state.spoken !== 'en' && state.speechLang !== state.spoken) {

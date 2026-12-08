@@ -4,6 +4,7 @@ import { build } from 'esbuild';
 import { cp, mkdir, readdir, rm, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fetchModels, MODELS } from './models.js';
+import { buildApp, checkBudget } from './app-build.js';
 
 const out = 'dist';
 const modules = 'node_modules';
@@ -14,8 +15,10 @@ await mkdir(`${out}/vendor/models`, { recursive: true });
 await mkdir(`${out}/vendor/ort`, { recursive: true });
 
 for (const file of ['index.html', 'styles.css', 'strings.json', 'sw.js']) await cp(file, `${out}/${file}`);
-await cp('js', `${out}/js`, { recursive: true });
 await cp(`${design}/tokens.css`, `${out}/tokens.css`);
+
+const app = await buildApp(`${out}/js`);
+console.log(`first-load JavaScript: ${app.firstLoadGzipBytes} bytes gzipped (budget ${await checkBudget(app.firstLoadGzipBytes)})`);
 
 const common = { bundle: true, minify: true, platform: 'browser', external: ['fs', 'path', 'crypto'], logLevel: 'warning', legalComments: 'none' };
 await build({ ...common, entryPoints: ['js/io/ocr-entry.js'], outfile: `${out}/vendor/ocr.js`, format: 'esm' });

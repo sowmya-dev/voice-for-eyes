@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setup, reading } from './helpers.js';
-import { countRequestTitle } from '../js/ui/render.js';
-import { render } from '../js/core/templates.js';
+import { countRequestTitle } from '../js/ui/helpers.js';
+import { render, loadReplyText } from '../js/core/templates.js';
 
 const strings = JSON.parse(readFileSync(new URL('../strings.json', import.meta.url), 'utf8'));
 const CANT = { count: null, empty: null, strips: 1 };
@@ -254,7 +254,8 @@ test('Reason in another language: every new sentence and heading exists in Hindi
   assert.equal(countRequestTitle({ cue: 'count_steady' }, strings.en), 'Hold the strip still');
 });
 
-test('Reason in another language: the request to show the clear side is spoken in Hindi, and is not the English one', () => {
+test('Reason in another language: the request to show the clear side is spoken in Hindi, and is not the English one', async () => {
+  await Promise.all(['hi', 'te', 'kn'].map(loadReplyText));
   const hindi = render({ id: 'count.turn_strip' }, 'hi');
   assert.match(hindi, /गोली/);
   assert.notEqual(hindi, render({ id: 'count.turn_strip' }, 'en'));

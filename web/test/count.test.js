@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, reading, expired } from './helpers.js';
-import { renderSegments } from '../js/core/templates.js';
+import { renderSegments, loadReplyText } from '../js/core/templates.js';
 import { seg } from '../js/core/answers.js';
 
 const usedCells = (n) => ({ count: null, empty: n });
@@ -137,7 +137,8 @@ test('A detector that does not read every pocket: the empty number is not added'
   assert.equal(await spoken([{ count: 6, empty: 4 }]), 'I can see 6 tablets.');
 });
 
-test('Empty sentences exist in every language', () => {
+test('Empty sentences exist in every language', async () => {
+  await Promise.all(['hi', 'te', 'kn'].map(loadReplyText));
   for (const lang of ['hi', 'te', 'kn']) {
     for (const [id, args] of [['count.empty', { empty: 3 }], ['count.empty_one', {}], ['count.empty_none', {}]]) {
       const text = renderSegments([seg(id, args)], lang);

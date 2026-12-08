@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "lint": "eslint js/ui",
     "build": "node build.js"
   },
   "dependencies": {
@@ -18,10 +19,24 @@
     "@fontsource/noto-sans-tamil": "5.3.1",
     "@fontsource/noto-sans-telugu": "5.2.8",
     "@paddleocr/paddleocr-js": "0.4.2",
-    "onnxruntime-web": "1.24.3"
+    "@reduxjs/toolkit": "2.16.0",
+    "onnxruntime-web": "1.24.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-redux": "9.3.1"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "@eslint/js": "9.39.5",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "esbuild": "0.25.12",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "happy-dom": "21.0.4"
   },
   "overrides": {
     "onnxruntime-web": "1.24.3"

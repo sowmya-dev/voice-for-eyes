@@ -47,7 +47,11 @@ def rename_call(name: str) -> None:
 
 MAX_IMAGE_CHARS = 4_000_000
 # The one list of languages on the server; web/js/core/language.js has the browser's (a test keeps them equal).
-LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "te": "Telugu", "kn": "Kannada"}
+LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "te": "Telugu", "kn": "Kannada", "bn": "Bengali", "gu": "Gujarati",
+                  "ml": "Malayalam", "mr": "Marathi", "od": "Odia", "pa": "Punjabi", "ta": "Tamil"}
+# Every language Sarvam speech recognition understands: the browser's REGISTRY has the same codes (a test keeps them equal).
+UNDERSTOOD = ("en", "hi", "te", "kn", "bn", "gu", "ml", "mr", "od", "pa", "ta",
+              "as", "brx", "doi", "kok", "ks", "mai", "mni", "ne", "sa", "sat", "sd", "ur")
 Language = Literal[tuple(LANGUAGE_NAMES)]  # type: ignore[valid-type]
 
 

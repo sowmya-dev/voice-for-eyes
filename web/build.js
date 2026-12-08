@@ -28,7 +28,8 @@ for (const file of await readdir(ort)) {
   if (/^ort-wasm-simd-threaded.*\.(wasm|mjs)$/.test(file)) await cp(path.join(ort, file), `${out}/vendor/ort/${file}`);
 }
 
-for (const font of ['atkinson-hyperlegible', 'noto-sans-devanagari', 'noto-sans-telugu', 'noto-sans-kannada']) {
+for (const font of ['atkinson-hyperlegible', 'noto-sans-devanagari', 'noto-sans-telugu', 'noto-sans-kannada', 'noto-sans-bengali', 'noto-sans-gujarati',
+  'noto-sans-malayalam', 'noto-sans-gurmukhi', 'noto-sans-oriya', 'noto-sans-tamil']) {
   const from = `${modules}/@fontsource/${font}`;
   const to = `${out}/vendor/fonts/${font}`;
   await mkdir(`${to}/files`, { recursive: true });

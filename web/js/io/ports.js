@@ -1,5 +1,5 @@
 // The assistant's ports: what it uses to speak, read, wait, call out and draw, built from the app's pieces.
-import { LANGUAGES } from '../core/language.js';
+import { REGISTRY } from '../core/language.js';
 import { todayFrom } from '../core/expiry.js';
 import { postAgent, postCloud } from './api.js';
 import { toBase64 } from './vision.js';
@@ -83,7 +83,7 @@ export function createPorts(app) {
       }
       return result;
     },
-    setSpeechLanguage: (lang) => stt.setLanguage(LANGUAGES[lang].bcp47),
+    setSpeechLanguage: (lang) => stt.setLanguage(REGISTRY[lang].bcp47),
     stopSpeaking: () => tts.stop(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => performance.now(),

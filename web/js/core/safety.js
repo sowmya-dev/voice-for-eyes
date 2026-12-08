@@ -1,6 +1,7 @@
 // The rule engine. Every plan passes through evaluate() before it is spoken, including replays and cloud answers.
 // Plan = { intent, aspect, medicine: bool, segments: [{ id, slots }] }
 import { classify } from './expiry.js';
+import { WORDS as W } from './more-words.js';
 
 const seg = (id, slots = {}) => ({ id, slots });
 const DOSAGE = new Set(['dose.printed']);
@@ -55,5 +56,5 @@ export function evaluate(plan, label, today) {
 }
 
 // A cloud answer that talks about medicine or doses is not spoken.
-const MEDICAL_ADVICE = /\b(\d+\s*(mg|mcg|ml)|dos(e|es|age)|tablets?|capsules?|pills?|medicines?|medication|antibiotic|paracetamol|ibuprofen|safe to take)\b|गोली|दवा|खुराक|మాత్ర|మందు|ಮಾತ್ರೆ|ಔಷಧ/iu;
+const MEDICAL_ADVICE = new RegExp(`\\b(\\d+\\s*(mg|mcg|ml)|dos(e|es|age)|tablets?|capsules?|pills?|medicines?|medication|antibiotic|paracetamol|ibuprofen|safe to take)\\b|गोली|दवा|खुराक|మాత్ర|మందు|ಮಾತ್ರೆ|ಔಷಧ|${W.medicalAdvice}|${W.advice}`, 'iu');
 export const isMedicalAdvice = (text) => MEDICAL_ADVICE.test(text);

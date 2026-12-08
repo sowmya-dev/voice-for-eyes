@@ -123,6 +123,7 @@ These requirements come from the hackathon run rules and the web decision, not t
 - platform-and-privacy: Runs with Docker and no keys
 - platform-and-privacy: Secure connection for capture
 - cloud-assistance: Missing cloud key
+| D22 | Support 22 languages and English, with replies in the spoken language | Decided 2026-12-08: all 22 and English are understood; replies are spoken in every language Sarvam's voice supports (10 Indian languages and English); every other language is answered in Hindi and told so once. Reply text, interface strings and keyword words for the seven newly voiced languages were written by Claude and are not reviewed by native speakers. Ways to voice the other 12 are listed in language-support `design.md` (R7, R8, R12) |
 
 ## Wording I added
 The prompt does not say these. Accept or reject each in review.
@@ -142,7 +143,7 @@ The designs of the affected changes list these under "Open decisions".
 | R3 | **Count intent.** The eight intents have no count intent. | Which intent handles "How many are left?" and how is it kept apart from "How many do I take?" | Add a `count` intent. |
 | R4 | **Safety intent.** The new prompt lists it but defines no behaviour (the older "safe with diabetes?" example is gone). | What may it answer? | Read matching printed warnings only; otherwise say it cannot tell and suggest asking a doctor. Never say "safe". |
 | R5 | **General knowledge when cloud is off.** | What does the assistant say? | State that it cannot answer that offline. |
-| R6 | **Risk confirmation.** Confirm words cover English, Hindi, Kannada, Telugu and Tamil. | What counts in the other languages, and do we ask again after the one repeat? | Add reviewed words per language; ask once, repeat once, then continue listening. |
+| R6 | **Risk confirmation.** Confirm words cover English, Hindi, Kannada, Telugu, Tamil, Bengali, Gujarati, Malayalam, Marathi, Odia and Punjabi (the last six unreviewed). | What counts in the other languages, and do we ask again after the one repeat? | Add reviewed words per language; ask once, repeat once, then continue listening. |
 | R7 | **Voices.** Replies must be in the spoken language, but browsers and devices may have no voice for many of them. Some browser voices also send text to a cloud service. | What happens in a language with no voice? | Say so in a fallback language the user knows; never switch silently. Use only on-device voices while cloud is off. |
 | R8 | **Model coverage.** I believe Whisper language ID and some of the speech models do not cover all of the 22 languages and English. Not yet checked. | Which model serves each language? | Check each model's language list and publish a coverage table. |
 | R9 | **Expiry format.** Labels often print only month and year. | When is `EXP 03/2027` expired? How is "Expires in three months" rounded? | Expired after the last day of that month; round months down. |

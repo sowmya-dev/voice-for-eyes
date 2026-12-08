@@ -53,7 +53,7 @@ The system SHALL run voice activity detection (Silero VAD) and language identifi
 - **THEN** speech is detected and its language identified on the device
 
 ### Requirement: Speech-to-text through Sarvam
-Speech-to-text for English, Hindi, Telugu and Kannada SHALL use Sarvam's realtime streaming service, through Sarvam's Python package `sarvamai` on the app server, with model saaras:v4 and mode codemix, following the contract in the design. The Sarvam key SHALL stay on the app server and SHALL NOT reach the browser.
+Speech-to-text for the 22 scheduled Indian languages and English SHALL use Sarvam's realtime streaming service, through Sarvam's Python package `sarvamai` on the app server, with model saaras:v4 and mode codemix, following the contract in the design. The Sarvam key SHALL stay on the app server and SHALL NOT reach the browser.
 
 #### Scenario: Stream accepted
 - **WHEN** a speech stream is opened and Sarvam answers with status 101

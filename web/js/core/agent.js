@@ -1,6 +1,7 @@
 // The conversation agent's side of the assistant: what the model's actions mean, and the checks every model
 // reply must pass before it is spoken. Plain functions; the model itself is behind ports.agent.
 import { clean } from './intent.js';
+import { WORDS as W } from './more-words.js';
 import { formatDate } from './templates.js';
 import { LANGUAGES } from './language.js';
 
@@ -40,12 +41,12 @@ export function fromAction(action) {
   }
 }
 
-// Numbers written in Devanagari, Telugu or Kannada digits count the same as 0-9.
-const toAscii = (text) => String(text ?? '').replace(/[०-९౦-౯೦-೯]/g, (d) => String((d.charCodeAt(0) - 6) & 0xf)); // each block starts at ...6
+// Numbers written in Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada or Malayalam digits count the same as 0-9.
+const toAscii = (text) => String(text ?? '').replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]/g, (d) => String((d.charCodeAt(0) - 6) & 0xf)); // each block starts at ...6
 export const numbers = (text) => (toAscii(text).match(/\d+/g) ?? []).map(Number).sort((a, b) => a - b);
 
 // Dosage talk: amounts, dose words and "safe to take", in each language.
-const ADVICE = /\b(\d+\s*(mg|mcg|ml)|dos(e|es|age)|safe to take)\b|खुराक|डोज़|మోతాదు|డోస్|ಡೋಸ್|ಪ್ರಮಾಣ/iu;
+const ADVICE = new RegExp(`\\b(\\d+\\s*(mg|mcg|ml)|dos(e|es|age)|safe to take)\\b|खुराक|डोज़|మోతాదు|డోస్|ಡೋಸ್|ಪ್ರಮಾಣ|${W.advice}`, 'iu');
 
 // The dates a draft states, exactly as it writes them, so "February" cannot become "March".
 export const datesIn = (segments, lang) => segments.filter((s) => s.slots?.month && s.slots?.year).map((s) => formatDate(s.slots, lang));

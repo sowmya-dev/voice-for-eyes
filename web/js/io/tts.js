@@ -7,6 +7,9 @@ import { forSpeech } from '../core/speech.js';
 const FADE_SECONDS = 0.15;
 const VOICES_WAIT_MS = 1000;
 
+// Browsers write Odia as "or"; the app and Sarvam write "od".
+const browserTag = (lang) => (lang === 'od' ? 'or-IN' : LANGUAGES[lang].bcp47);
+
 export function createTts({
   settings, onNoVoice, serverAvailable, fetchSpeech,
   player = createPlayer(), synth = globalThis.speechSynthesis, Utterance = globalThis.SpeechSynthesisUtterance,
@@ -26,10 +29,10 @@ export function createTts({
         synth.addEventListener?.('voiceschanged', done);
       });
     }
-    const wanted = LANGUAGES[lang].bcp47.toLowerCase();
+    const wanted = browserTag(lang).toLowerCase();
     const tag = (v) => v.lang.replace('_', '-').toLowerCase();
     const allowed = synth.getVoices().filter((v) => v.localService || settings.cloudHelp);
-    return allowed.find((v) => tag(v) === wanted) ?? allowed.find((v) => tag(v).split('-')[0] === lang) ?? null;
+    return allowed.find((v) => tag(v) === wanted) ?? allowed.find((v) => tag(v).split('-')[0] === wanted.split('-')[0]) ?? null;
   }
 
   async function playAudio(audio, job) {
@@ -72,7 +75,7 @@ export function createTts({
       const pieces = text.match(/[^.!?।]+[.!?।]*\s*/g) ?? [text];
       pieces.forEach((piece, index) => {
         const utterance = new Utterance(piece.trim());
-        utterance.lang = LANGUAGES[lang].bcp47;
+        utterance.lang = browserTag(lang);
         utterance.voice = voice;
         utterance.rate = settings.speechRate;
         utterance.onstart = () => {

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LANGUAGES } from '../js/core/language.js';
+import { LANGUAGES, REGISTRY } from '../js/core/language.js';
 import { TOPICS, COMMANDS } from '../js/core/agent.js';
 import { isMedicalAdvice } from '../js/core/safety.js';
 
@@ -14,8 +14,10 @@ test('Languages: the server and the browser name the same ones', () => {
   const server = python('config.py').match(/LANGUAGE_NAMES = \{([^}]*)\}/)[1];
   assert.deepEqual(list(server).filter((_, i) => i % 2 === 0).sort(), Object.keys(LANGUAGES).sort());
   const stt = python('speech.py');
-  assert.match(stt, /f"\{code\}-IN" for code in LANGUAGE_NAMES/, 'speech languages come from the same list');
-  for (const [code, { bcp47 }] of Object.entries(LANGUAGES)) assert.equal(bcp47, `${code}-IN`);
+  assert.match(stt, /f"\{code\}-IN" for code in UNDERSTOOD/, 'speech languages come from the same list');
+  for (const [code, { bcp47 }] of Object.entries(REGISTRY)) assert.equal(bcp47, `${code}-IN`);
+  const understood = python('config.py').match(/UNDERSTOOD = \(([^)]*)\)/)[1];
+  assert.deepEqual(list(understood).sort(), Object.keys(REGISTRY).sort(), 'the server understands what the registry lists');
 });
 
 test('Actions and topics: the model\'s tool list and the browser know the same ones', () => {
@@ -31,7 +33,7 @@ test('Actions and topics: the model\'s tool list and the browser know the same o
 test('Medical words: both rules hold the core words, in every language', () => {
   const server = python('cloud.py').match(/MEDICAL = re\.compile\(r"(.*)", re\.I\)/)[1];
   const rule = new RegExp(server, 'iu');
-  const core = ['dose', 'dosage', 'tablet', 'capsule', 'pill', 'medicine', 'medication', 'paracetamol', '500 mg', 'गोली', 'दवा', 'खुराक', 'మాత్ర', 'మందు', 'ಮಾತ್ರೆ', 'ಔಷಧ'];
+  const core = ['dose', 'dosage', 'tablet', 'capsule', 'pill', 'medicine', 'medication', 'paracetamol', '500 mg', 'गोली', 'दवा', 'खुराक', 'మాత్ర', 'మందు', 'ಮಾತ್ರೆ', 'ಔಷಧ', 'ওষুধ', 'ગોળી', 'ഗുളിക', 'औषध', 'ବଟିକା', 'ਦਵਾਈ', 'மாத்திரை'];
   for (const word of core) {
     assert.ok(rule.test(`about the ${word} please`), `the server's rule misses ${word}`);
     assert.ok(isMedicalAdvice(`about the ${word} please`), `the browser's rule misses ${word}`);

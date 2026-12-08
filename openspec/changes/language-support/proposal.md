@@ -4,7 +4,7 @@
 Users speak many Indian languages, with accents and mixed English, and must be answered in their own language.
 
 ## What Changes
-- Support for 22 scheduled Indian languages and English.
+- Understand 22 scheduled Indian languages and English; answer in every language Sarvam's voice supports (10 Indian languages and English), and in Hindi for the rest.
 - Per-utterance detection with confident switching and explicit language change.
 - Reply language rules that drive recognition, templates and voice.
 

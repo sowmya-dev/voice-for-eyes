@@ -6,17 +6,17 @@ Checked on 2026-12-07 on branch `logging` (flow-metrics, PR #34). All lines go t
 ## Design decisions
 
 ### 1. Three child loggers, the stream shown by the formatter
-- **Status:** Proposed (user request, 2026-12-07)
+- **Status:** Agreed (user, 2026-12-08)
 - **Plain English:** Service calls, the browser's entries and everything else each get their own logger, and the line format shows which. The text of each message does not change, so `flow=tts {...}` and `browser {...}` still read the same and nothing that matches them breaks.
 - **Pseudo-technical:** `flow_log = getLogger("voai.flow")`, `app_log = getLogger("voai.app")`; `log` stays `voai` and means system. A `Stream` formatter sets `stream` from the record's logger name (`flow`, `app`, else `system`) and `call` from a `ContextVar`: `%(asctime)s %(levelname)s [%(stream)s] %(call)s %(message)s`. Applied to the root handler `basicConfig` makes and to the syslog handler.
 
 ### 2. A name and number per call, set where the call begins
-- **Status:** Proposed
+- **Status:** Agreed (user, 2026-12-08)
 - **Plain English:** The request middleware names each request from its path and numbers it, so the `http` line and the `flow=` line that follows carry the same `speak#12`. The agent route renames its call by mode, the speech stream and each health check name themselves, and each browser entry is named for its stage and turn.
-- **Pseudo-technical:** `config.begin_call(name) -> str` sets the `ContextVar` to `f"{name}#{next(counter)}"`. `main.py` keeps `CALLS = {path: (name, stream)}`; the logging middleware calls `begin_call` first and writes the `http` line to `flow_log` or `log` by that table. `agent()` calls `begin_call({"decide": "understand", "word": "wording", "label": "label-model"}[mode])`. `speech()` and `health.check/record` call `begin_call("listen")` and `begin_call(f"health-{service}")`. `write_log` sets `call` to `f"{stage}@turn{turnId}"` (just `stage` with no turn) for each entry.
+- **Pseudo-technical:** `config.begin_call(name) -> str` sets the `ContextVar` to `f"{name}#{next(counter)}"`. `main.py` keeps `CALLS = {path: (name, stream)}`; the logging middleware calls `begin_call` first and writes the `http` line to `flow_log` or `log` by that table. `agent()` calls `rename_call({"decide": "understand", "word": "wording", "label": "label-model"}.get(mode, "agent"))`, which keeps the number the middleware gave and so the `http` line, written after the route, shows the new name too. `speech()` and `health.check/record` call `begin_call("listen")` and `begin_call(f"health-{service}")`. `write_log` sets `call` to `f"{stage}@turn{turnId}"` (just `stage` with no turn) for each entry.
 
 ### 3. Split at the sinks, not in Docker
-- **Status:** Proposed
+- **Status:** Agreed (user, 2026-12-08)
 - **Plain English:** Docker shows one stream, so `docker compose logs backend | grep "\[flow\]"` picks one. A remote syslog receives each under its own tag, and the report script writes one file per stream.
 - **Pseudo-technical:** the syslog formatter is `voai-%(stream)s: %(call)s %(message)s`. `log-report.py` parses `[stream] call` when present (older lines have neither), keeps `flow=` records in `raw.jsonl` with `stream` and `call`, `browser {json}` records in `app.jsonl`, and every other line in `system.log`.
 

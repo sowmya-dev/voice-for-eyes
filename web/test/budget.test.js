@@ -25,6 +25,11 @@ test('Over the budget: the check fails and names the size and the budget', async
   await assert.rejects(checkBudget(budget + 1), (error) => error.message.includes(String(budget + 1)) && error.message.includes(String(budget)) && /1 over/.test(error.message));
 });
 
+test('Files the page loads by a fixed path are in the build: the microphone worklet', () => {
+  const loaded = readFileSync(new URL('../js/io/stt.js', import.meta.url), 'utf8').match(/addModule\('\/js\/([^']+)'\)/)[1];
+  assert.ok(readFileSync(path.join(out, loaded), 'utf8').includes('registerProcessor'), loaded);
+});
+
 test('Later languages are separate files: the first load does not carry their reply text', () => {
   const files = readdirSync(out).filter((name) => name.endsWith('.js'));
   assert.ok(files.length > 3, files.join());

@@ -1,7 +1,7 @@
 // Bundles the app's own JavaScript (React screens included) into minified files and measures the first load.
 // The first load is the entry plus the files it imports at start-up, gzipped at level 1, which is what nginx's `gzip on` uses. Later-loaded files are not counted.
 import { build } from 'esbuild';
-import { readFile } from 'node:fs/promises';
+import { cp, mkdir, readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 
@@ -13,6 +13,9 @@ export async function buildApp(outdir) {
     // The OCR bundle and the workers are built separately and loaded from the server at run time.
     external: ['/vendor/*'],
   });
+  // Loaded by a fixed path in the audio thread (io/stt.js), so it is copied as it is, not bundled.
+  await mkdir(`${outdir}/io`, { recursive: true });
+  await cp('js/io/pcm-worklet.js', `${outdir}/io/pcm-worklet.js`);
   const outputs = Object.keys(metafile.outputs);
   const entry = outputs.find((file) => metafile.outputs[file].entryPoint === 'js/app.js');
   const closure = new Set();

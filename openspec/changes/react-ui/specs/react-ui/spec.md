@@ -69,6 +69,10 @@ The system SHALL build the app's own JavaScript as minified bundles for producti
 - **WHEN** the bundle is inspected
 - **THEN** it contains no development builds of React or Redux
 
+#### Scenario: Files loaded by path are built
+- **WHEN** the app is built
+- **THEN** the files the page loads by a fixed path, such as the microphone's audio worklet, are in the output at that path
+
 #### Scenario: Over the budget
 - **WHEN** the first-load bundle is larger than the budget
 - **THEN** the build fails and names the size and the budget

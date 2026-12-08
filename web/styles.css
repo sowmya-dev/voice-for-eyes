@@ -4,7 +4,14 @@ body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; back
 :lang(hi) { font-family: 'Noto Sans Devanagari', var(--font-latin); }
 :lang(te) { font-family: 'Noto Sans Telugu', var(--font-latin); }
 :lang(kn) { font-family: 'Noto Sans Kannada', var(--font-latin); }
-body:lang(hi), body:lang(te), body:lang(kn) { line-height: 1.4; }
+:lang(mr) { font-family: 'Noto Sans Devanagari', var(--font-latin); }
+:lang(bn) { font-family: 'Noto Sans Bengali', var(--font-latin); }
+:lang(gu) { font-family: 'Noto Sans Gujarati', var(--font-latin); }
+:lang(ml) { font-family: 'Noto Sans Malayalam', var(--font-latin); }
+:lang(pa) { font-family: 'Noto Sans Gurmukhi', var(--font-latin); }
+:lang(od) { font-family: 'Noto Sans Oriya', var(--font-latin); }
+:lang(ta) { font-family: 'Noto Sans Tamil', var(--font-latin); }
+body:lang(hi), body:lang(mr), body:lang(te), body:lang(kn), body:lang(bn), body:lang(gu), body:lang(ml), body:lang(od), body:lang(pa), body:lang(ta) { line-height: 1.4; }
 button { font-family: inherit; cursor: pointer; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

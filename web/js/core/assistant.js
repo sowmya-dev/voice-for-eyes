@@ -2,7 +2,7 @@
 // transcript -> language -> command / intent -> camera and label -> safety rules -> screen + speech -> session memory.
 // All hardware and network access comes in through `ports`, so whole conversations run in tests.
 import { route, namedLanguage, isConfirm, parseCommand, likelyAspect, clean, agrees, confirmsRisk } from './intent.js';
-import { detectLanguage, nextLanguage } from './language.js';
+import { detectLanguage, nextLanguage, replyLanguage } from './language.js';
 import { renderSegments } from './templates.js';
 import { evaluate, isMedicalAdvice } from './safety.js';
 import { classify } from './expiry.js';
@@ -41,6 +41,10 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     lang, turn: 0, view: blankView(lang), history: [],
     pinned: false, // set once the user names a language: no automatic switching after that
     speechLang: null, // the language speech recognition is set to; null while it detects automatically
+    spoken: lang, // the language the user speaks; lang is the one we answer in, which is Hindi when the spoken one cannot be voiced
+    told: new Set(), // spoken languages already told that Hindi stands in
+    notice: '', // that notice, waiting to be spoken in front of the next answer (one voice request, not two)
+    holdNotice: false, // true on a turn whose answer is urgent: nothing goes in front of it
     risk: null, // { text, view, name, asked, reasked }
     unclear: 0, // step reached in the noisy-speech ladder
     offer: null, // { aspect } while "Do you want to know ...?" waits for a yes
@@ -78,7 +82,11 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
   const sayText = (text, onStart) => {
     remember('assistant', text);
     ports.using('spoken_replies');
-    return ports.say(text, state.lang, onStart);
+    const notice = state.holdNotice ? '' : state.notice;
+    state.notice = state.holdNotice ? state.notice : '';
+    const said = ports.say(notice ? `${notice} ${text}` : text, state.lang, onStart);
+    // Cut off before it was heard: the notice goes in front of the next answer instead.
+    return notice ? Promise.resolve(said).then((result) => { if (result === 'cancelled' && !state.notice) state.notice = notice; return result; }) : said;
   };
   const agentOn = () => Boolean(ports.agent) && state.agentDownTurn !== state.turn;
 
@@ -372,7 +380,7 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     if (name === 'start_over') {
       Object.assign(state, {
         risk: null, unclear: 0, offer: null, task: null, paused: null, history: [], label: null,
-        lastLabel: null, memory: [], cloudHistory: { scene: [], general: [] }, followUp: null, told: new Set(), dialog: [],
+        lastLabel: null, memory: [], cloudHistory: { scene: [], general: [] }, followUp: null, told: new Set(), notice: '', dialog: [],
         shelf: new Map(),
       });
       return show({ screen: '1' }, { remember: false });
@@ -410,13 +418,22 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
   const MEDICINE_ASPECTS = ['all', 'expiry', 'composition', 'describe', 'detail', 'count', 'text'];
 
+  // The reply language follows the spoken one; Hindi stands in for a language we cannot voice, and the user is told once.
+  function follow(spoken) {
+    state.spoken = spoken;
+    state.lang = replyLanguage(spoken);
+    if (state.lang === spoken || state.told.has(spoken)) return [];
+    state.told.add(spoken);
+    return [seg('lang.fallback')];
+  }
+
   async function setLanguage(code, turn) {
-    state.lang = code;
+    const notice = follow(code);
     state.pinned = true;
     state.speechLang = code;
     ports.setSpeechLanguage?.(code); // recognition is set to the named language
     update({});
-    await speak([seg('lang.changed')]);
+    await speak([seg('lang.changed'), ...notice]);
     if (stale(turn)) return;
     if (state.task) return resumeTask(turn);
     if (state.risk) await askRisk(turn);
@@ -447,19 +464,22 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
 
     const named = route(said);
     if (named.name === 'language') return setLanguage(namedLanguage(said), turn);
+    const urgent = named.name === 'safety' && ['emergency', 'unwell'].includes(named.aspect);
+    state.holdNotice = urgent;
     // Short Latin-script replies such as "yes" or "Avunu" do not switch the language.
     if (!state.pinned && !isConfirm(said) && (clean(said).split(' ').length > 2 || /[^\u0000-\u007f]/.test(said))) {
-      state.lang = nextLanguage(state.lang, detectLanguage(said, sttLang, probability), null);
+      const notice = follow(nextLanguage(state.spoken, detectLanguage(said, sttLang, probability), null));
       // Automatic recognition writes Indian languages in English letters, so once one is found, recognition
       // is set to it and later questions come back in its own script.
-      if (state.lang !== 'en' && state.speechLang !== state.lang) {
-        state.speechLang = state.lang;
-        ports.setSpeechLanguage?.(state.lang);
+      if (state.spoken !== 'en' && state.speechLang !== state.spoken) {
+        state.speechLang = state.spoken;
+        ports.setSpeechLanguage?.(state.spoken);
       }
+      // Said at the front of the answer, in the same voice request: a request of its own would delay the answer.
+      if (notice.length) state.notice = renderSegments(notice, state.lang);
     }
 
     // Help comes first: emergency and unwell words never wait for the model.
-    const urgent = named.name === 'safety' && ['emergency', 'unwell'].includes(named.aspect);
     const decision = urgent || !said ? null : await decide(said);
     state.heard = said;
     remember('user', said);

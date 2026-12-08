@@ -426,3 +426,28 @@ def test_model_id_without_a_workspace(monkeypatch, caplog):
     assert client.get("/api/status").json()["visionFallback"] is False
     assert client.post("/api/vision/fallback", json={"imageJpeg": "aGk="}).json() == {"error": "not_configured"}
     assert sum("has no workspace" in r.getMessage() for r in caplog.records) == 1
+
+
+def test_identify_names_an_understood_language_without_transliterating_it(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    calls = []
+
+    class Text:
+        def __init__(self, code):
+            self.code = code
+
+        async def identify_language(self, input):
+            return NS(language_code=self.code, script_code="Latn")
+
+        async def transliterate(self, **options):
+            calls.append(options)
+            return NS(transliterated_text="తెలుగు")
+
+    def with_language(code):
+        monkeypatch.setattr(speech.SarvamClient, "get", lambda key: NS(text=Text(code)))
+        return asyncio.run(speech.identify_base_language("key", "yeh goli kya hai"))
+
+    assert with_language("ur-IN") == {"base_language": "ur-IN"} and not calls  # no reply text yet: words untouched
+    assert with_language("te-IN") == {"base_language": "te-IN", "text": "తెలుగు"} and len(calls) == 1
+    assert with_language("fr-FR") == {}  # not understood: the session language stays

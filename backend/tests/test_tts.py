@@ -60,7 +60,7 @@ def test_several_audio_parts_become_one_file(monkeypatch):
 
 
 def test_limits_what_can_be_asked():
-    for body in [{**BODY, "text": ""}, {**BODY, "text": "a" * 2501}, {**BODY, "lang": "ta"}, {**BODY, "pace": 3}]:
+    for body in [{**BODY, "text": ""}, {**BODY, "text": "a" * 2501}, {**BODY, "lang": "ur"}, {**BODY, "pace": 3}]:
         assert client.post("/api/tts", json=body).status_code == 422, body
 
 

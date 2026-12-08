@@ -5,7 +5,7 @@ import { LANGUAGES } from './language.js';
 /**
  * @typedef {object} View
  * @property {'1'|'1b'|'reading'|'2'|'3'|'4'|'5'|'5b'|'5c'|'5d'|'6'} screen
- * @property {'en'|'hi'|'te'|'kn'} lang        screen text and voice language
+ * @property {'en'|'hi'|'te'|'kn'|'bn'|'gu'|'ml'|'mr'|'od'|'pa'|'ta'} lang        screen text and voice language
  * @property {string|null} asked               what the user said
  * @property {string} spoken                   exactly what is spoken for this screen
  * @property {'ok'|'warn'|'blur'|'emergency'} tone

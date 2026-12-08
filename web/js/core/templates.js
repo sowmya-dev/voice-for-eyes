@@ -1,6 +1,13 @@
 // Every spoken sentence comes from here. A segment is { id, slots }.
-// The Hindi, Telugu and Kannada text has NOT been reviewed by native speakers.
+// The text of every language except English has NOT been reviewed by native speakers.
 import { LANGUAGES } from './language.js';
+import bn from './reply-text/bn.js';
+import gu from './reply-text/gu.js';
+import ml from './reply-text/ml.js';
+import mr from './reply-text/mr.js';
+import od from './reply-text/od.js';
+import pa from './reply-text/pa.js';
+import ta from './reply-text/ta.js';
 
 const en = {
   'warn.expired': 'Warning: this has expired. Please do not take it.',
@@ -131,6 +138,7 @@ const en = {
   'finish.first': "Let's finish this first.",
   'paused': 'No problem. Take your time.',
   'lang.changed': 'Okay, I will speak English.',
+  'lang.fallback': 'I understand your language, but for now I will answer in Hindi.',
   'torch.unavailable': 'The torch is unavailable on this device.',
   'settings.sample': 'This is how fast I will speak.',
 };
@@ -264,6 +272,7 @@ const hi = {
   'finish.first': 'पहले इसे पूरा करें।',
   'paused': 'कोई बात नहीं। आराम से करें।',
   'lang.changed': 'ठीक है, अब मैं हिंदी में बोलूँगा।',
+  'lang.fallback': 'मैं आपकी भाषा समझता हूँ, लेकिन अभी मैं हिंदी में जवाब दूँगा।',
   'torch.unavailable': 'इस डिवाइस पर टॉर्च उपलब्ध नहीं है।',
   'settings.sample': 'मैं इस रफ़्तार से बोलूँगा।',
 };
@@ -397,6 +406,7 @@ const te = {
   'finish.first': 'ముందు దీన్ని పూర్తి చేద్దాం.',
   'paused': 'పర్వాలేదు. నిదానంగా చేయండి.',
   'lang.changed': 'సరే, ఇప్పుడు తెలుగులో మాట్లాడతాను.',
+  'lang.fallback': 'మీ భాష నాకు అర్థమవుతుంది, కానీ ప్రస్తుతానికి హిందీలో సమాధానం ఇస్తాను.',
   'torch.unavailable': 'ఈ పరికరంలో టార్చ్ అందుబాటులో లేదు.',
   'settings.sample': 'నేను ఈ వేగంతో మాట్లాడతాను.',
 };
@@ -530,11 +540,12 @@ const kn = {
   'finish.first': 'ಮೊದಲು ಇದನ್ನು ಮುಗಿಸೋಣ.',
   'paused': 'ಪರವಾಗಿಲ್ಲ. ನಿಧಾನವಾಗಿ ಮಾಡಿ.',
   'lang.changed': 'ಸರಿ, ಇನ್ನು ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.',
+  'lang.fallback': 'ನಿಮ್ಮ ಭಾಷೆ ನನಗೆ ಅರ್ಥವಾಗುತ್ತದೆ, ಆದರೆ ಈಗ ನಾನು ಹಿಂದಿಯಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ.',
   'torch.unavailable': 'ಈ ಸಾಧನದಲ್ಲಿ ಟಾರ್ಚ್ ಲಭ್ಯವಿಲ್ಲ.',
   'settings.sample': 'ನಾನು ಈ ವೇಗದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.',
 };
 
-export const TEMPLATES = { en, hi, te, kn };
+export const TEMPLATES = { en, hi, te, kn, bn, gu, ml, mr, od, pa, ta };
 
 export function formatDate({ year, month, day }, lang) {
   return new Intl.DateTimeFormat(LANGUAGES[lang].bcp47, { timeZone: 'UTC', year: 'numeric', month: 'long', ...(day ? { day: 'numeric' } : {}) })

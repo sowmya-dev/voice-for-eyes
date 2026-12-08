@@ -1,6 +1,7 @@
 // Writing the answers: pure functions from a label, a date and an intent to the sentences (segments) to say.
 // No state and no ports, so they are tested and read on their own. Used by the assistant (assistant.js).
 import { clean } from './intent.js';
+import { WORDS as W } from './more-words.js';
 import { findEntry, labelKind, loneDateOf } from './entries.js';
 import { formatDate } from './templates.js';
 import { classify, monthsLeft, lastValidDay } from './expiry.js';
@@ -159,7 +160,7 @@ export function composeMedicine(intent, label, today) {
 
 export function saidTaken(text) {
   const t = ` ${clean(text)} `;
-  if (/ (two|2|do) |दो |రెండు|ಎರಡು/u.test(t)) return seg('more.said', { n: 2 });
-  if (/ (one|1|ek) |एक |ఒక|ಒಂದು/u.test(t)) return seg('more.said_one');
+  if (new RegExp(` (two|2|do) |दो |రెండు|ಎರಡು|(${W.two})`, 'u').test(t)) return seg('more.said', { n: 2 });
+  if (new RegExp(` (one|1|ek) |एक |ఒక|ಒಂದು|(${W.one})`, 'u').test(t)) return seg('more.said_one');
   return seg('more.said_some');
 }

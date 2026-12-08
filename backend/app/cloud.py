@@ -18,7 +18,7 @@ OPENROUTER = RestService(OPENROUTER_URL, lambda key: {"Authorization": f"Bearer 
 DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"]
 # Medicine and dosage questions never go to the cloud. The browser's isMedicalAdvice (safety.js) checks the answers; both
 # hold the same core words (web/test/shared.test.js checks that), and each adds a few of its own.
-MEDICAL = re.compile(r"\b(dos(e|age)|tablets?|capsules?|pills?|medicines?|medication|drug|\d+\s*mg|expir\w*|paracetamol)\b|गोली|दवा|खुराक|మాత్ర|మందు|ಮಾತ್ರೆ|ಔಷಧ", re.I)
+MEDICAL = re.compile(r"\b(dos(e|age)|tablets?|capsules?|pills?|medicines?|medication|drug|\d+\s*mg|expir\w*|paracetamol)\b|गोली|दवा|खुराक|మాత్ర|మందు|ಮಾತ್ರೆ|ಔಷಧ|ওষুধ|ট্যাবলেট|દવા|ગોળી|മരുന്ന്|ഗുളിക|औषध|गोळी|ଔଷଧ|ବଟିକା|ਦਵਾਈ|ਗੋਲੀ|மருந்து|மாத்திரை|ডোজ|ડોઝ|ഡോസ്|डोस|ଡୋଜ୍|ਖੁਰਾਕ|டோஸ்", re.I)
 
 
 class Turn(BaseModel):

@@ -11,10 +11,10 @@ const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 test('every language has every interface string, and the design strings are unchanged', () => {
   const keys = Object.keys(strings.en).sort();
-  assert.deepEqual(Object.keys(strings), ['en', 'hi', 'te', 'kn']);
+  assert.deepEqual(Object.keys(strings), ['en', 'hi', 'te', 'kn', 'bn', 'gu', 'ml', 'mr', 'od', 'pa', 'ta']);
   for (const lang of Object.keys(strings)) {
     assert.deepEqual(Object.keys(strings[lang]).sort(), keys, lang);
-    for (const [key, value] of Object.entries(design[lang])) assert.equal(strings[lang][key], value, `${lang} ${key}`);
+    for (const [key, value] of Object.entries(design[lang] ?? {})) assert.equal(strings[lang][key], value, `${lang} ${key}`);
   }
 });
 
@@ -30,7 +30,7 @@ test('screens take colours from the design tokens', () => {
 });
 
 test('script fonts and token contrast', () => {
-  for (const font of ['Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Kannada']) assert.ok(css.includes(font), font);
+  for (const font of ['Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Malayalam', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', 'Noto Sans Tamil']) assert.ok(css.includes(font), font);
   const hex = Object.fromEntries([...tokens.matchAll(/(--[a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))

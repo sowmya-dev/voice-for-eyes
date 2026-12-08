@@ -14,7 +14,7 @@ Copy `.env.example` to `.env`, fill in what you have, then run `docker compose u
 
 | Key | Turns on | Without it |
 |---|---|---|
-| `SARVAM_API_KEY` | Speech in and out in English, Hindi, Telugu and Kannada, and Sarvam's conversation model | Tap to read a label; the device's own voice; fixed sentences |
+| `SARVAM_API_KEY` | Speech in for 22 Indian languages and English, speech out in 10 Indian languages and English, and Sarvam's conversation model | Tap to read a label; the device's own voice; fixed sentences |
 | `GOOGLE_CLOUD_VISION_API_KEY` | Label reading in the cloud | Labels are read in the browser with PaddleOCR |
 | `ROBOFLOW_PRIVATE_API_KEY` + `ROBOFLOW_MODEL_ID` | Tablet counting with `POCKET_DETECTOR=roboflow` (the default) | The app says it cannot count the tablets |
 | `OPENROUTER_API_KEY` | Surroundings and general questions (also switch it on in Settings), and tablet counting with `POCKET_DETECTOR=vlm` (Gemini 3 Flash, counted pocket by pocket, no label read first) | "I can't describe surroundings offline." |
@@ -51,4 +51,4 @@ camera -> sharpest frames -> Google Cloud Vision or PaddleOCR -> label rules
 - **Not a medical device.** Tested in desktop Chrome only: not on a real phone or with blind users.
 - Reading a label takes about 10 to 20 seconds; each spoken reply waits 1 to 4 seconds for its audio.
 - Tablet counting with Roboflow is not reliable yet. The `vlm` detector (Gemini 3 Flash) is opt-in until it passes the accuracy trial in `openspec/changes/vision-model-pill-count`.
-- Hindi, Telugu and Kannada wording is not reviewed by native speakers.
+- The wording in every language except English is not reviewed by native speakers. Languages Sarvam cannot voice are answered in Hindi.

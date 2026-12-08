@@ -1,6 +1,7 @@
 // The shelf: every medicine shown in the session, with everything read from it, so that a later question can be
 // answered about a medicine that is no longer in front of the camera (session-memory, "Medicines shown earlier").
 import { clean } from './intent.js';
+import { WORDS as W } from './more-words.js';
 
 const GENERIC = new Set(['tablet', 'tablets', 'capsule', 'capsules', 'syrup', 'strip', 'medicine']);
 const nameWords = (name) => clean(name).split(' ').filter((w) => w.length >= 4 && !GENERIC.has(w));
@@ -42,11 +43,11 @@ export function dateIn(text) {
   return { year, month, kind: MADE.test(clean(text)) ? 'manufactured' : 'expiry' };
 }
 
-const ASKS_WHICH = /\b(which|what|the one|any|is there|kaun|kaunsi|edi|ae|yavudu|yaavudu)\b|कौन|ఏది|ఏ |ಯಾವುದು/;
+const ASKS_WHICH = new RegExp(`\\b(which|what|the one|any|is there|kaun|kaunsi|edi|ae|yavudu|yaavudu)\\b|कौन|ఏది|ఏ |ಯಾವುದು|${W.asksWhich}`, 'u');
 // "Which one expires in 2029?": a date with a question about which medicine.
 export const asksByDate = (text) => Boolean(dateIn(text)) && ASKS_WHICH.test(clean(text));
 
-const LIST = /\b(what|which) (medicines|tablets|strips|ones)\b.*\b(shown|showed|show)\b|\b(list|all) (the )?(medicines|tablets)\b|\bwhat (have|did) i (shown|showed|show)\b|कौन सी दवाइयाँ|ఏ మందులు|ಯಾವ ಔಷಧಗಳು/;
+const LIST = new RegExp(`\\b(what|which) (medicines|tablets|strips|ones)\\b.*\\b(shown|showed|show)\\b|\\b(list|all) (the )?(medicines|tablets)\\b|\\bwhat (have|did) i (shown|showed|show)\\b|कौन सी दवाइयाँ|ఏ మందులు|ಯಾವ ಔಷಧಗಳು|${W.listShown}`, 'u');
 export const asksForList = (text) => LIST.test(clean(text));
 
 // The medicines on the shelf whose expiry (or manufacturing date) matches the date mentioned.

@@ -5,14 +5,15 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .clients import SarvamClient
-from .config import LANGUAGE_NAMES, begin_call, env, flow, log
+from .config import LANGUAGE_NAMES, UNDERSTOOD, begin_call, env, flow, log
 from .guard import from_this_site
 from .metrics import meter, note
 
 router = APIRouter()
 
-STT_LANGUAGES = {"auto", *(f"{code}-IN" for code in LANGUAGE_NAMES)}
-BASE_LANGUAGES = STT_LANGUAGES - {"auto"}  # languages the app has replies for
+STT_LANGUAGES = {"auto", *(f"{code}-IN" for code in UNDERSTOOD)}
+BASE_LANGUAGES = STT_LANGUAGES - {"auto"}
+TEMPLATED = {f"{code}-IN" for code in LANGUAGE_NAMES}  # the app has reply text for these
 LID_TIMEOUT_S = 2.0  # language identification and transliteration together, before giving up
 MAX_AUDIO_CHARS = 64_000  # one base64 audio frame
 
@@ -46,7 +47,9 @@ async def identify_base_language(key: str, text: str) -> dict:
     text_api = SarvamClient.get(key).text
     found = await text_api.identify_language(input=text)
     if found.language_code not in BASE_LANGUAGES:
-        return {}  # no reply text in the app for it: the session language stays
+        return {}  # not a language the app understands: the session language stays
+    if found.language_code not in TEMPLATED:
+        return {"base_language": found.language_code}  # understood, answered in Hindi: its words are left as they are
     if found.language_code != "en-IN" and found.script_code == "Latn":
         text = (await text_api.transliterate(input=text, source_language_code="en-IN",
                                              target_language_code=found.language_code)).transliterated_text

@@ -8,8 +8,14 @@
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "5.2.8",
+    "@fontsource/noto-sans-bengali": "5.3.1",
     "@fontsource/noto-sans-devanagari": "5.2.8",
+    "@fontsource/noto-sans-gujarati": "5.3.1",
+    "@fontsource/noto-sans-gurmukhi": "5.3.1",
     "@fontsource/noto-sans-kannada": "5.2.8",
+    "@fontsource/noto-sans-malayalam": "5.3.1",
+    "@fontsource/noto-sans-oriya": "5.3.1",
+    "@fontsource/noto-sans-tamil": "5.3.1",
     "@fontsource/noto-sans-telugu": "5.2.8",
     "@paddleocr/paddleocr-js": "0.4.2",
     "onnxruntime-web": "1.24.3"

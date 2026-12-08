@@ -64,6 +64,13 @@ test('spoken reply: Sarvam speaks it, at the chosen speed, and the browser voice
   assert.equal(t.log.spoken.length, 0);
 });
 
+test('Sarvam unavailable: an Odia on-device voice is found, though browsers write Odia as "or"', async () => {
+  const ODIA = { name: 'Odia', lang: 'or-IN', localService: true };
+  const t = setup({ server: false, voices: [ON_DEVICE_EN, ODIA] });
+  assert.equal(await t.tts.say('ନମସ୍କାର', 'od'), 'end');
+  assert.equal(t.log.spoken[0].voice, ODIA);
+});
+
 test('Sarvam unavailable: an on-device voice is used, and set explicitly', async () => {
   for (const options of [{ server: false }, { audio: null }, { canPlay: false }]) {
     const t = setup(options);

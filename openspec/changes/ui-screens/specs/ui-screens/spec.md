@@ -13,7 +13,7 @@ Screens SHALL use the colours, radii and font stacks in `docs/design/voai/tokens
 - **THEN** its colours come from the design tokens
 
 #### Scenario: Script font
-- **WHEN** the session language is Hindi, Telugu or Kannada
+- **WHEN** the session language is Hindi, Marathi, Telugu, Kannada, Bengali, Gujarati, Malayalam, Odia, Punjabi or Tamil
 - **THEN** text uses that script's Noto Sans font
 
 ### Requirement: Screen set
@@ -57,7 +57,7 @@ One state machine SHALL choose the screen from what the user said and what the c
 The system SHALL accept "back", "start over", "later", "continue", "open settings", a language name and the confirmation words on every screen where the design spec allows them, in the user's language.
 
 #### Scenario: Back
-- **WHEN** the user says "back" or its Hindi, Telugu or Kannada word
+- **WHEN** the user says "back" or its word in a supported language
 - **THEN** the previous step of the user's journey is shown
 
 #### Scenario: Start over

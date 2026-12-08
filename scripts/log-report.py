@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the backend log into raw.jsonl and report.md (flow-metrics).
+"""Turn the backend log into raw.jsonl, app.jsonl, system.log and report.md (flow-metrics, log-streams).
 
   python3 scripts/log-report.py                  # reads `docker compose logs backend`
   python3 scripts/log-report.py --from-file x.log --since 2026-12-01 --dir ~/logs

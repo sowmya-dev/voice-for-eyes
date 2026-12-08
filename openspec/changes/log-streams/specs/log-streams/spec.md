@@ -20,7 +20,7 @@ Every backend log line SHALL start, after its time and level, with its stream in
 - **THEN** its line starts with `[system]`
 
 ### Requirement: Call names
-Every line SHALL carry the name of the call that wrote it, after its stream: `<name>#<number>`, the number rising for each call since the server started. The `http` line and the `flow=` line of one call SHALL share it. The names: `listen`, `speak`, `understand`, `wording`, `label-model` (the agent's three modes), `ask-cloud`, `read-text`, `find-pockets`, `status`, `browser-log` and `health-<service>`. A browser entry is named for its stage, with its turn: `label@turn3`. A line with no call shows `-`.
+Every line SHALL carry the name of the call that wrote it, after its stream: `<name>#<number>`, the number rising for each call since the server started. The `http` and `flow=` lines of one call SHALL share it. Names: `listen`, `speak`, `understand`, `wording`, `label-model`, `agent`, `ask-cloud`, `read-text`, `find-pockets`, `status`, `cloud-status`, `browser-log`, `health-<service>`. A browser entry is `<stage>@turn<n>`. No call shows `-`.
 
 #### Scenario: Both lines of a call share its name
 - **WHEN** `/api/tts` is called

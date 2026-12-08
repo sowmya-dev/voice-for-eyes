@@ -76,12 +76,22 @@ export function expiryAnswer(label, today) {
 // how it was worked out. Never more used than the strip holds.
 export function countFrom(result, label) {
   if (result?.count != null) {
-    return { n: result.count, segments: [result.count === 1 ? seg('count.visible_one') : seg('count.visible', { n: result.count })] };
+    const segments = [result.count === 1 ? seg('count.visible_one') : seg('count.visible', { n: result.count })];
+    // A detector that reads every pocket also says how many are empty, when its frames agree on it.
+    if (result.emptyKnown && Number.isInteger(result.empty)) segments.push(result.empty === 0 ? seg('count.empty_none') : result.empty === 1 ? seg('count.empty_one') : seg('count.empty', { empty: result.empty }));
+    return { n: result.count, segments };
   }
   const total = label?.packCount;
   const empty = result?.empty;
   if (empty == null || !total || empty > total) return null;
   return { n: total - empty, segments: [seg('count.from_pack', { total, empty, n: total - empty })] };
+}
+
+// Two frames showed the same few unclear pockets: "at least N", never a plain number (vision-model-pill-count decision 14).
+export function approxFrom(result) {
+  const a = result?.approx;
+  if (!a || !Number.isInteger(a.pills) || !Number.isInteger(a.unsure)) return null;
+  return a.unsure === 1 ? seg('count.approx_one', { n: a.pills }) : seg('count.approx', { n: a.pills, unsure: a.unsure });
 }
 
 // "What is written?": the kept lines, largest letters first, a page at a time. Dosage lines stay out,

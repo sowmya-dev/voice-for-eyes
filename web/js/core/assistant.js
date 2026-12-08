@@ -14,7 +14,7 @@ import { createOffers } from './offers.js';
 import { createRiskCheck } from './risk-check.js';
 import { createTaskFlows } from './task-flows.js';
 import { createShelfAnswers } from './shelf-answers.js';
-import { seg, complete, memorable, namesAnotherMedicine, tilesFor, countFrom, composeMedicine, saidTaken } from './answers.js';
+import { seg, complete, memorable, namesAnotherMedicine, tilesFor, countFrom, approxFrom, composeMedicine, saidTaken } from './answers.js';
 
 const MOVE_WAIT_MS = 3000; // time to move the medicine before the next read
 const MEMORY_SIZE = 20;
@@ -31,6 +31,9 @@ const COUNT_REQUEST_FOR = {
   nothing_found: () => ({ cue: 'count_clear_side', segments: [seg('count.turn_strip')] }),
   disagree: () => ({ cue: 'count_steady', segments: [seg('count.hold_still')] }),
   few_frames: () => ({ cue: 'count_steady', segments: [seg('count.hold_still_light')] }),
+  // By the reason a reading gave no count (decision 15); a detector that names none is asked about by `why`, as before.
+  blurry: () => ({ cue: 'count_steady', segments: [seg('count.hold_still_light')] }),
+  unclear: () => ({ cue: 'count_steady', segments: [seg('count.glare')] }),
 };
 
 export function createAssistant(ports, { lang = 'en' } = {}) {
@@ -203,14 +206,15 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     // and answers honestly with no request. With no counter available, or a counting service that is not
     // working, asking cannot help at all (pill-count-flow).
     const serviceDown = result?.why === 'unavailable';
-    if (!counted && ports.countTablets && !serviceDown && !state.label?.countAsked) {
+    // A few unclear pockets already have an answer ("at least N"): asking again would only cost the person time.
+    if (!counted && !approxFrom(result) && ports.countTablets && !serviceDown && !state.label?.countAsked) {
       if (state.label) state.label.countAsked = true;
       const several = result?.strips > 1;
       // Used cells are seen but not how many the strip holds: read the printed side, then work it out.
       const needTotal = !several && result?.empty != null && !labelNow(label).packCount;
       const request = several ? { cue: 'one_strip', segments: [seg('count.one_strip')] }
         : needTotal ? { cue: 'show_print', segments: [seg('count.need_total', { empty: result.empty })] }
-          : COUNT_REQUEST_FOR[result?.why]?.() ?? { cue: 'show_strip', segments: [seg('count.show_strip')] };
+          : COUNT_REQUEST_FOR[result?.problem]?.() ?? COUNT_REQUEST_FOR[result?.why]?.() ?? { cue: 'show_strip', segments: [seg('count.show_strip')] };
       await prompt(request.segments, { screen: '5', tone: 'blur', asked: ctx.asked, cue: request.cue });
       if (stale(turn)) return;
       await ports.sleep(MOVE_WAIT_MS);
@@ -225,8 +229,8 @@ export function createAssistant(ports, { lang = 'en' } = {}) {
     ports.log({ stage: 'count', outcome: counted ? 'ok' : 'error', turnId: state.turn, detail: { count: seen, empty: result?.empty ?? null, strips: result?.strips ?? null } });
     if (counted && state.label) Object.assign(state.label, { count: counted.n, countSegments: counted.segments });
     const failed = result?.strips > 1 ? seg('count.several')
-      : result?.empty != null ? seg('count.used_only', { empty: result.empty })
-        : serviceDown ? seg('count.why_unavailable') : seg('count.give_up');
+      : approxFrom(result) ?? (result?.empty != null ? seg('count.used_only', { empty: result.empty })
+        : serviceDown ? seg('count.why_unavailable') : seg('count.give_up'));
     const segments = counted ? counted.segments : [failed];
     await deliver({ intent: 'identify', aspect: 'count', medicine: true, segments }, labelNow(label), turn, { ...ctx, count: seen });
     if (seen !== null) await offerNext(labelNow(label), turn);

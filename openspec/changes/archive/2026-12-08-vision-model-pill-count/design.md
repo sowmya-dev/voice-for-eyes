@@ -30,7 +30,7 @@ The problem: the app cannot count the clear-pocket strip of 10 with 4 green caps
 
 ### 3. One JSON answer form, checked by the server
 - **Status:** Agreed (user, 2026-12-07: "update the specs and then start dev")
-- **Plain English:** Free text could hold a number in any form, or none. The model is told to answer with one JSON object: the side shown, how many strips, the rows and columns, and every pocket as pill, empty or unclear. Free models do not all support a forced tool call, so the form is asked for in the instruction and checked by the server; an answer that is not valid is `bad_answer` and gives no count. The instruction tells the model not to count dummy slots (the small blank bumps on oval strips) and to mark a pocket `unclear` rather than guess. Temperature 0 keeps the answer as steady as the model allows.
+- **Plain English:** Free text could hold a number in any form, or none. The model is told to answer with one JSON object: the side shown, how many strips, and one string of letters per row (P tablet, E empty, U unclear; decision 12). Free models do not all support a forced tool call, so the form is asked for in the instruction and checked by the server; an answer that is not valid is `bad_answer` and gives no count. The instruction tells the model not to count dummy slots (the small blank bumps on oval strips) and to mark a pocket `unclear` rather than guess. Temperature 0 keeps the answer as steady as the model allows.
 - **Pseudo-technical:** `body = {model, temperature: 0, max_tokens: 1024, messages: [{role: "system", content: PROMPT}, {role: "user", content: [{type: "text", text: "Read this strip."}, {type: "image_url", image_url: {url: "data:image/jpeg;base64," + prepared}}]}]}`; `find_json(text)`: the first balanced `{...}` in the reply (a code block or a lead-in sentence is allowed); validated against the schema below with `json` only, no extra library.
 
 ### 4. Never a guessed number, and the browser's existing reasons
@@ -67,6 +67,31 @@ The problem: the app cannot count the clear-pocket strip of 10 with 4 green caps
 - **Status:** Agreed (user, 2026-12-07)
 - **Plain English:** The banner says "Key not set to perform tablet counting" and today always means the Roboflow key. With `vlm` chosen the key that counting needs is OpenRouter's, so the status says which key counting needs and the banner follows it. `missing-key-banner`, not yet archived, is edited in place (G3).
 - **Pseudo-technical:** `/api/status` adds `countKey: "openrouter" if pocket_detector() == "vlm" else "roboflow"` (`sam3` uses the Roboflow key); the browser keeps `KEY_OF.tablet_counting` as the default `'roboflow'` and overrides it from `status.countKey`.
+
+### 11. The empty pockets are told too
+- **Status:** Agreed (user, 2026-12-07: after testing, the number of empty pockets is needed as well as the tablets)
+- **Plain English:** The model already marks each pocket as tablet or empty, but only the tablets were said. Now the answer adds the empty ones: "I can see 4 tablets. 3 pockets are empty." A full strip says none are empty. Frames still have to agree on the empty number as they do on the count; if they do not, only the count is said. No tile is added to the screen in this change (the spoken answer is what was asked for).
+- **Pseudo-technical:** `to_result()` sets `emptyKnown: true` on a counted reading. `countFrames` votes `f.empty.length` including 0 when `f.emptyKnown` (otherwise 0 still means not reported, as before). `countFrom(result)`: with `result.count != null` and `result.empty != null`, append `count.empty` / `count.empty_one` / `count.empty_none` to the segments. New strings in all four languages in `templates.js`. The remembered `countSegments` carry the sentence, so asking again says it again.
+
+### 12. A short answer form, and frames asked together
+- **Status:** Agreed (user, 2026-12-07: the 30-pocket strip was slow to count)
+- **Plain English:** Measured on the user's photos: one Flash call on the 30-pocket strip took about 4 s and wrote 570 tokens, because each pocket was a small object (`{"row": 3, "col": 2, "status": "pill"}`). Asking for one string of letters per row (`"PPPEU"`) gives 40 tokens for the same strip. On 20 calls across four photos, including four full-photo and four cropped runs of the 30-pocket strip, every count was exact (the old form read that strip as 28 on the full photo) and a call took about 2 to 3 s; a few calls took 9 to 12 s, which is provider delay, not the answer length. The browser also asked its frames one after another, so two frames cost two calls in a row and a disagreement on a big strip cost up to four. Now the two sharpest frames go together, and the next two together only if they disagree. The safety checks are unchanged: any `U`, rows of different length, the foil side, two strips or a letter outside P, E, U gives no count.
+- **Pseudo-technical:** `PROMPT` asks for `{"side", "strips", "grid": ["PPEU", ...]}`. `from_grid(a)` turns it into the existing `{side, strips, rows, cols, pockets}` (rows = number of strings, cols = the longest, one pocket per letter; a letter outside P/E/U becomes an invalid status, so `check_answer` returns `bad_answer`; a short row leaves rows times columns unmet, so `inconsistent`). An answer already in the old pocket-list form is still read. `check_answer`, `to_result` and `numbers` are unchanged. `countFrames`: `Promise.all` over the first two frames, vote, and if not decided `Promise.all` over the next two. Not done: speculative extra frames, a second model in parallel, and trimming the prompt or the 1024 px size.
+
+### 13. The crop is off unless asked for
+- **Status:** Agreed (user, 2026-12-07: the 30-pocket strip was slow to count; the cause is below). Settles the crop half of decision 6 until the gate runs.
+- **Plain English:** In the app, the 30-pocket photo was cropped to the patterned cushion in the corner, not to the red strip, so the model saw fabric and answered `foil`: no count, and the person was asked to move the strip. That is the slowness. The outline is the biggest edge shape in the frame, which a busy background beats. Measured on the eight photos, no simple size or shape rule tells a good outline from a bad one. The model reads the whole photo correctly (4 of 4 runs of this strip with the short reply form, and 20 of 20 on the photos tried), so the crop is off by default and `STRIP_CROP=on` turns it on, which also gives the gate its with-and-without comparison. Sharpness check, lightness evening, light sharpening and sizing stay on.
+- **Pseudo-technical:** `strip_prep.crop_enabled()` reads `STRIP_CROP` (`on` / `1` / `true`); `prepare()` calls `crop_strip` only then; `reading.cropped` stays in the log.
+
+### 14. An approximate count when one or two pockets are unclear
+- **Status:** Agreed (user, 2026-12-08: "1,2,3 GO" to the proposal that one unsure pocket among clear ones should not cancel the whole answer)
+- **Plain English:** On a 30-pocket strip, glare on one pocket made the model mark it unsure and the whole count was refused, so the person was asked to show the strip again and again. Now, when only one or two pockets are unsure and the rest are clear, the app says "at least 29 tablets, one pocket was unclear", once, and does not ask again. It is never a plain number, it is not remembered as the strip's count, and with three or more unsure pockets the old refusal stands. Frames that were unsure used to be treated like frames that saw nothing, so no more frames were asked; now they are asked.
+- **Pseudo-technical:** `to_result()`: reason `unclear` with `pills >= 1` and `unsure <= APPROX_MAX_UNSURE` (2) adds `approx: {pills, empty, unsure}` and still no `count`, `full` or `empty`. `countFrames` votes `approx` as `pills,empty,unsure`, needing two frames and no equal rival; `sawPockets` also counts a frame with `approx`. `assistant.count()` skips the "show the strip" request when `result.approx` is set and says `count.approx` / `count.approx_one`. `check_answer` is unchanged.
+
+### 15. The request names the problem
+- **Status:** Agreed (user, 2026-12-08)
+- **Plain English:** The reason a reading is refused was only in the log, so the person heard "show the whole strip" whatever went wrong. Now the reason travels with the result and the app says what helps: glare gets "tilt it away from shine", blurry gets "hold still and use more light". With no reason given the old request is chosen as before.
+- **Pseudo-technical:** every refused result carries `problem` (`unclear`, `blurry`, `foil`, `strips`, `inconsistent`, `bad_answer`); `countFrames` returns the most common one; `COUNT_REQUEST_FOR` gains `unclear` and `blurry`; `count()` uses `COUNT_REQUEST_FOR[result.problem] ?? COUNT_REQUEST_FOR[result.why] ?? default`.
 
 ## High-level architecture flow
 ```text
@@ -121,29 +146,15 @@ No tool call is used (decision 3). The JSON object the model is asked for:
 ```json
 {
   "type": "object",
-  "required": ["side", "strips", "rows", "cols", "pockets"],
+  "required": ["side", "strips", "grid"],
   "properties": {
     "side":   {"type": "string", "enum": ["clear", "foil", "none"], "description": "clear: tablets can be seen through the plastic; foil: only the foil back is seen; none: no strip"},
     "strips": {"type": "integer", "minimum": 0, "description": "how many separate strips are in the photo"},
-    "rows":   {"type": "integer", "minimum": 0, "maximum": 12},
-    "cols":   {"type": "integer", "minimum": 0, "maximum": 12},
-    "pockets": {
-      "type": "array",
-      "maxItems": 144,
-      "items": {
-        "type": "object",
-        "required": ["row", "col", "status"],
-        "properties": {
-          "row":    {"type": "integer", "minimum": 1},
-          "col":    {"type": "integer", "minimum": 1},
-          "status": {"type": "string", "enum": ["pill", "empty", "unclear"]}
-        }
-      }
-    }
+    "grid":   {"type": "array", "maxItems": 12, "items": {"type": "string", "pattern": "^[PEU]{1,12}$"}, "description": "one string per row from the top, one letter per pocket from the left: P tablet, E empty, U not sure"}
   }
 }
 ```
-The fixed instruction (`PROMPT`), in short: "You count tablets in a medicine blister strip for a blind person. Answer with one JSON object and nothing else, in the form given. Report every tablet pocket once, by row and column from the top left. A pocket is `pill` when a tablet or capsule is inside it, `empty` when it is torn, pushed in or clearly has nothing inside. Small blank bumps that never held a tablet are not pockets. If you are not sure about a pocket, mark it `unclear`; never guess. If only the foil back can be seen, report side `foil`." The instruction is written to the model in English whatever the app's language; the person hears the browser's wording.
+The fixed instruction (`PROMPT`), in short: "You count tablets in a medicine blister strip for a blind person. Answer with one JSON object and nothing else, in the form given. `grid` has one string per row of tablet pockets from the top, and one letter per pocket from the left: `P` when a tablet or capsule is inside it, `E` when it is torn, pushed in or clearly has nothing inside, `U` when you are not sure (never guess). Every row has the same number of letters. Small blank bumps that never held a tablet are not pockets. If only the foil back can be seen, report side `foil`." The instruction is written to the model in English whatever the app's language; the person hears the browser's wording.
 
 ## Agent flow
 None. This is a single model call inside a pocket detector; the conversational agent (`conversational-agent`) is not involved and does not see the photo.

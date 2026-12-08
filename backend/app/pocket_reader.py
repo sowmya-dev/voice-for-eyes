@@ -16,12 +16,14 @@ DEFAULT_MODELS = ["google/gemini-3-flash-preview", "google/gemma-4-31b-it:free",
 MODEL_SECONDS, DEADLINE_SECONDS = 12.0, 13.0  # the browser waits 15 s
 PROMPT = (
     "You count tablets in a medicine blister strip for a blind person. Answer with one JSON object and nothing else, in this form: "
-    '{"side": "clear"|"foil"|"none", "strips": int, "rows": int, "cols": int, "pockets": [{"row": int, "col": int, "status": "pill"|"empty"|"unclear"}]}. '
+    '{"side": "clear"|"foil"|"none", "strips": int, "grid": ["PPEU", "PPPP"]}. '
     "side is clear when tablets can be seen through the plastic, foil when only the foil back is seen, none when there is no strip. "
-    "Report every tablet pocket once, by row and column from the top left. A pocket is pill when a tablet or capsule is inside it, empty when it is torn, "
-    "pushed in or clearly has nothing inside. Small blank bumps that never held a tablet are not pockets. If you are not sure about a pocket, mark it unclear; never guess. "
-    "If only the foil back can be seen, report side foil."
+    "grid has one string per row of tablet pockets, from the top, and one letter per pocket, from the left: P when a tablet or capsule is inside it, "
+    "E when it is torn, pushed in or clearly has nothing inside, U when you are not sure (never guess). Every row has the same number of letters. "
+    "Small blank bumps that never held a tablet are not pockets. If only the foil back can be seen, report side foil."
 )
+LETTERS = {"P": "pill", "E": "empty", "U": "unclear"}
+APPROX_MAX_UNSURE = 2  # shortcut: a fixed limit; with more unsure pockets the "at least" would say too little, so no number
 
 
 def vlm_problem() -> str | None:
@@ -51,6 +53,18 @@ def find_json(text: str):
     return None
 
 
+def from_grid(a: dict | None) -> dict | None:
+    """The short answer form (one string of P, E, U letters per row) read into the pocket list the checks work on.
+    A letter outside P, E, U becomes a status no check accepts (bad_answer); a short row leaves rows x columns unmet (inconsistent)."""
+    if not isinstance(a, dict) or "grid" not in a:
+        return a
+    grid = a["grid"]
+    if not isinstance(grid, list) or not all(isinstance(r, str) for r in grid):
+        return {**a, "pockets": None}
+    return {**{k: v for k, v in a.items() if k != "grid"}, "rows": len(grid), "cols": max(map(len, grid), default=0),
+            "pockets": [{"row": r, "col": c, "status": LETTERS.get(letter, letter)} for r, row in enumerate(grid, 1) for c, letter in enumerate(row, 1)]}
+
+
 def check_answer(a: dict) -> str | None:
     """Why this answer gives no count (design decision 4), or None. bad_answer: the object is not in the form asked for."""
     try:
@@ -75,10 +89,15 @@ def check_answer(a: dict) -> str | None:
 def to_result(a: dict, reason: str | None) -> dict:
     """The common detector result. A refused reading carries no count and no pocket, but still says how many strips were seen."""
     if reason:
-        return {"strip": None, "full": [], "empty": [], "strips": a.get("strips", 0) if isinstance(a.get("strips"), int) else 0}
+        refused = {"strip": None, "full": [], "empty": [], "strips": a.get("strips", 0) if isinstance(a.get("strips"), int) else 0, "problem": reason}
+        unsure = sum(p["status"] == "unclear" for p in a["pockets"]) if reason == "unclear" else 0
+        pills = sum(p["status"] == "pill" for p in a["pockets"]) if reason == "unclear" else 0
+        if reason == "unclear" and pills and unsure <= APPROX_MAX_UNSURE:  # never a count: the browser says "at least"
+            refused["approx"] = {"pills": pills, "empty": sum(p["status"] == "empty" for p in a["pockets"]), "unsure": unsure}
+        return refused
     cell = lambda p: {"row": p["row"], "col": p["col"]}
     full = [cell(p) for p in a["pockets"] if p["status"] == "pill"]
-    return {"strip": None, "full": full, "empty": [cell(p) for p in a["pockets"] if p["status"] == "empty"], "count": len(full), "strips": 1}
+    return {"strip": None, "full": full, "empty": [cell(p) for p in a["pockets"] if p["status"] == "empty"], "count": len(full), "emptyKnown": True, "strips": 1}
 
 
 def numbers(a: dict | None) -> dict:
@@ -116,7 +135,7 @@ async def read_pockets(image: str) -> dict:
         return {"error": "unavailable"}
     reading = {"cropped": prepared["cropped"], "sharpness": prepared["sharpness"], **numbers(None)}
     if prepared["blurry"]:
-        return {"strip": None, "full": [], "empty": [], "strips": 0, "reading": {**reading, "why": "blurry", "model": None}}
+        return {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "blurry", "reading": {**reading, "why": "blurry", "model": None}}
     picture = base64.b64encode(prepared["jpeg"]).decode()
     key, limited, unusable = env("OPENROUTER_API_KEY"), False, False
     for model in vlm_models():
@@ -129,7 +148,7 @@ async def read_pockets(image: str) -> dict:
             log.warning("pocket reading failed for one model: %s", type(error).__name__)
             continue
         limited = limited or code == 429
-        answer = find_json(text) if code == 200 else None
+        answer = from_grid(find_json(text)) if code == 200 else None
         if code == 200 and (answer is None or check_answer(answer) == "bad_answer"):
             unusable = True  # no usable form: the next model
             continue
@@ -139,5 +158,5 @@ async def read_pockets(image: str) -> dict:
         # A refusal is final: a second model never overrules a model that read the strip and was unsure.
         return {**to_result(answer, why), "reading": {**reading, **numbers(answer), "why": why, "model": model}}
     if unusable:
-        return {"strip": None, "full": [], "empty": [], "strips": 0, "reading": {**reading, "why": "bad_answer", "model": None}}
+        return {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "bad_answer", "reading": {**reading, "why": "bad_answer", "model": None}}
     return {"error": "rate_limited" if limited else "unavailable"}

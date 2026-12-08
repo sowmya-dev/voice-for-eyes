@@ -17,6 +17,11 @@ def min_sharpness() -> float:
         return 12.0
 
 
+def crop_enabled() -> bool:
+    """STRIP_CROP: off unless asked for. The outline is the biggest edge shape, which a busy background can beat (design decision 13)."""
+    return env("STRIP_CROP", "").strip().lower() in ("on", "1", "true", "yes")
+
+
 def sharpness(img) -> float:
     """Variance of the Laplacian on the centre half, on a copy 720 px wide (the scale the floor was measured at)."""
     h, w = img.shape[:2]
@@ -56,7 +61,7 @@ def prepare(jpeg: bytes) -> dict:
     score = round(sharpness(img), 1)
     if score < min_sharpness():
         return {"jpeg": None, "sharpness": score, "cropped": False, "blurry": True}
-    cut = crop_strip(img)
+    cut = crop_strip(img) if crop_enabled() else None
     out = img if cut is None else cut
     lab = cv2.cvtColor(out, cv2.COLOR_BGR2LAB)  # brightness only: the colours stay true
     lab[:, :, 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[:, :, 0])

@@ -53,14 +53,22 @@ def decode(data: bytes):
 
 
 # ---------- Colour strip preparation ----------
-def test_strip_cropped_and_straightened():
+def test_strip_cropped_and_straightened(monkeypatch):
+    monkeypatch.setenv("STRIP_CROP", "on")
     out = strip_prep.prepare(jpeg(strip_on_table(angle=20)))
     assert out["cropped"] and not out["blurry"]
     h, w = decode(out["jpeg"]).shape[:2]
     assert 0.35 < h / w < 0.6 and w < 1000, f"the strip is upright and the table is cut away: {w}x{h}"  # 800 x 380 is 0.475
 
 
-def test_no_strip_outline_found_keeps_the_whole_frame():
+def test_not_cropped_by_default():
+    out = strip_prep.prepare(jpeg(strip_on_table(angle=20)))
+    h, w = decode(out["jpeg"]).shape[:2]
+    assert not out["cropped"] and abs(w / h - 1280 / 720) < 0.02, "the whole frame, sized down"
+
+
+def test_no_strip_outline_found_keeps_the_whole_frame(monkeypatch):
+    monkeypatch.setenv("STRIP_CROP", "on")
     out = strip_prep.prepare(jpeg(texture(640, 480)))
     assert not out["cropped"]
     assert decode(out["jpeg"]).shape[:2] == (480, 640)
@@ -118,6 +126,7 @@ def test_clear_strip_counted_full_strip_and_last_tablet_taken():
     assert full["count"] == 30 and full["empty"] == []
     last = read(answer(1, 4, ["empty"] * 4))
     assert last["count"] == 0 and len(last["empty"]) == 4
+    assert got["emptyKnown"] and full["emptyKnown"], "a zero empty count is a real answer for this detector"
 
 
 def test_answer_wrapped_in_text_is_found():
@@ -238,7 +247,7 @@ def test_blurry_frame_asks_no_model_and_is_logged(monkeypatch, caplog):
     monkeypatch.setenv("OPENROUTER_API_KEY", "k")
     asked = fake_models(monkeypatch, [])
     got = client.post("/api/vision/fallback", json={"imageJpeg": b64(blurred_to(2, 11))}).json()
-    assert got == {"strip": None, "full": [], "empty": [], "strips": 0} and asked == []
+    assert got == {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "blurry"} and asked == []
     [line] = logged(caplog)
     assert line["detector"] == "vlm" and line["why"] == "blurry" and line["sharpness"] < 12 and line["model"] is None
 
@@ -258,3 +267,63 @@ def test_counted_and_refused_readings_are_logged(monkeypatch, caplog):
     assert (refused["unclear"], refused["why"]) == (1, "unclear")
     raw = json.dumps([counted, refused])
     assert "SECRET" not in raw and "secret-key" not in raw and "base64" not in raw, "numbers and names only"
+
+
+# ---------- the short answer form: one string of P, E, U letters per row ----------
+def grid(rows, side="clear", strips_=1):
+    return {"side": side, "strips": strips_, "grid": rows}
+
+
+def grid_read(a):
+    a = pocket_reader.from_grid(a)
+    return pocket_reader.to_result(a, pocket_reader.check_answer(a))
+
+
+def test_short_form_is_read_like_the_pocket_list():
+    got = grid_read(grid(["PPPPE", "EEEEE"]))
+    assert (got["count"], len(got["full"]), len(got["empty"]), got["strips"]) == (4, 4, 6, 1)
+    assert got["full"][0] == {"row": 1, "col": 1} and got["empty"][0] == {"row": 1, "col": 5}
+    assert grid_read(grid(["PPPPP"] * 6))["count"] == 30
+    assert grid_read(grid(["EEEE"]))["count"] == 0
+    assert grid_read(answer(1, 2, ["pill", "empty"]))["count"] == 1, "the earlier form is still read"
+
+
+def test_short_form_never_guesses():
+    assert "count" not in grid_read(grid(["PPPPU", "PPPPP"]))
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid(["PPPPU"]))) == "unclear"
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid(["PPPPP", "PPPP"]))) == "inconsistent"
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid(["PPPX"]))) == "bad_answer"
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid("PPPP"))) == "bad_answer"
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid(["PPPP"], side="foil"))) == "foil"
+    assert pocket_reader.check_answer(pocket_reader.from_grid(grid(["PPPP"], strips_=2))) == "strips"
+    assert pocket_reader.from_grid({"side": "clear"}) == {"side": "clear"}
+
+
+def test_short_form_through_the_detector_and_the_instruction_asks_for_it(monkeypatch):
+    monkeypatch.setenv("POCKET_DETECTOR", "vlm")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "k")
+    fake_models(monkeypatch, [(200, "```json\n" + json.dumps(grid(["PPPPE", "EEEEE"])) + "\n```")])
+    got = post().json()
+    assert got["count"] == 4 and got["emptyKnown"] is True
+    assert '"grid"' in pocket_reader.PROMPT and "row and column" not in pocket_reader.PROMPT
+
+
+# ---------- approximate count and the problem (decisions 14 and 15) ----------
+def test_one_or_two_unclear_pockets_give_an_approximate_reading_and_never_a_count():
+    one = grid_read(grid(["PPPPP", "PPPEU"]))
+    assert "count" not in one and one["full"] == [] and one["empty"] == []
+    assert one["approx"] == {"pills": 8, "empty": 1, "unsure": 1} and one["problem"] == "unclear"
+    assert grid_read(grid(["PPPPP", "PPPUU"]))["approx"] == {"pills": 8, "empty": 0, "unsure": 2}
+
+
+def test_too_many_unclear_or_no_tablet_seen_gives_no_approximate_reading():
+    assert "approx" not in grid_read(grid(["PPPPP", "PPUUU"]))
+    assert "approx" not in grid_read(grid(["UEEEE"])) and "approx" not in grid_read(grid(["UUUU"]))
+
+
+def test_every_refusal_names_its_problem():
+    for a, why in [(answer(2, 5, side="foil"), "foil"), (answer(2, 5, strips_=2), "strips"),
+                   ({**answer(2, 5), "pockets": answer(2, 5)["pockets"][:9]}, "inconsistent"), ({"side": "clear"}, "bad_answer")]:
+        refused = read(a)
+        assert refused["problem"] == why and "approx" not in refused
+    assert "problem" not in read(answer(2, 5)), "a counted reading names no problem"

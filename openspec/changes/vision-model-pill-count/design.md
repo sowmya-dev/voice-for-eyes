@@ -83,6 +83,16 @@ The problem: the app cannot count the clear-pocket strip of 10 with 4 green caps
 - **Plain English:** In the app, the 30-pocket photo was cropped to the patterned cushion in the corner, not to the red strip, so the model saw fabric and answered `foil`: no count, and the person was asked to move the strip. That is the slowness. The outline is the biggest edge shape in the frame, which a busy background beats. Measured on the eight photos, no simple size or shape rule tells a good outline from a bad one. The model reads the whole photo correctly (4 of 4 runs of this strip with the short reply form, and 20 of 20 on the photos tried), so the crop is off by default and `STRIP_CROP=on` turns it on, which also gives the gate its with-and-without comparison. Sharpness check, lightness evening, light sharpening and sizing stay on.
 - **Pseudo-technical:** `strip_prep.crop_enabled()` reads `STRIP_CROP` (`on` / `1` / `true`); `prepare()` calls `crop_strip` only then; `reading.cropped` stays in the log.
 
+### 14. An approximate count when one or two pockets are unclear
+- **Status:** Agreed (user, 2026-12-08: "1,2,3 GO" to the proposal that one unsure pocket among clear ones should not cancel the whole answer)
+- **Plain English:** On a 30-pocket strip, glare on one pocket made the model mark it unsure and the whole count was refused, so the person was asked to show the strip again and again. Now, when only one or two pockets are unsure and the rest are clear, the app says "at least 29 tablets, one pocket was unclear", once, and does not ask again. It is never a plain number, it is not remembered as the strip's count, and with three or more unsure pockets the old refusal stands. Frames that were unsure used to be treated like frames that saw nothing, so no more frames were asked; now they are asked.
+- **Pseudo-technical:** `to_result()`: reason `unclear` with `pills >= 1` and `unsure <= APPROX_MAX_UNSURE` (2) adds `approx: {pills, empty, unsure}` and still no `count`, `full` or `empty`. `countFrames` votes `approx` as `pills,empty,unsure`, needing two frames and no equal rival; `sawPockets` also counts a frame with `approx`. `assistant.count()` skips the "show the strip" request when `result.approx` is set and says `count.approx` / `count.approx_one`. `check_answer` is unchanged.
+
+### 15. The request names the problem
+- **Status:** Agreed (user, 2026-12-08)
+- **Plain English:** The reason a reading is refused was only in the log, so the person heard "show the whole strip" whatever went wrong. Now the reason travels with the result and the app says what helps: glare gets "tilt it away from shine", blurry gets "hold still and use more light". With no reason given the old request is chosen as before.
+- **Pseudo-technical:** every refused result carries `problem` (`unclear`, `blurry`, `foil`, `strips`, `inconsistent`, `bad_answer`); `countFrames` returns the most common one; `COUNT_REQUEST_FOR` gains `unclear` and `blurry`; `count()` uses `COUNT_REQUEST_FOR[result.problem] ?? COUNT_REQUEST_FOR[result.why] ?? default`.
+
 ## High-level architecture flow
 ```text
 user: "how many tablets are left?"

@@ -277,3 +277,37 @@ test('Frames asked together: both requests are out before either answer, and the
   await countFrames(colourFrames, [0, 1, 2], async (f) => { agreed.push(f.i); return pockets(4); });
   assert.equal(agreed.length, 2, 'agreeing frames ask no more');
 });
+
+// ---------- approximate reading and the problem (vision-model-pill-count decisions 14 and 15) ----------
+const unsure = (pills, empty, n) => ({ strip: null, full: [], empty: [], strips: 1, problem: 'unclear', approx: { pills, empty, unsure: n } });
+
+test('Two frames show the same approximate reading: it is returned with no count, and no more frames are asked', async () => {
+  const sent = [];
+  const got = await countFrames(colourFrames, [0, 1, 2], async (f) => { sent.push(f.i); return unsure(29, 0, 1); });
+  assert.equal(got.count, null);
+  assert.deepEqual(got.approx, { pills: 29, empty: 0, unsure: 1 });
+  assert.equal(got.problem, 'unclear');
+  assert.deepEqual(sent, [0, 1]);
+});
+
+test('Approximate readings that differ: nothing approximate, and the next frames are still asked', async () => {
+  const frames = [0, 1, 2, 3].map((i) => ({ i, width: 1280, height: 720, data: new Uint8ClampedArray(4) }));
+  const sent = [];
+  const got = await countFrames(frames, [0, 1, 2, 3], async (f) => { sent.push(f.i); return unsure(25 + f.i, 0, 1); });
+  assert.deepEqual(sent, [0, 1, 2, 3]);
+  assert.equal(got.approx, undefined);
+});
+
+test('A clear count in a later frame pair beats unclear frames', async () => {
+  const frames = [0, 1, 2, 3].map((i) => ({ i, width: 1280, height: 720, data: new Uint8ClampedArray(4) }));
+  const got = await countFrames(frames, [0, 1, 2, 3], async (f) => (f.i < 2 ? unsure(25 + f.i, 0, 1) : pockets(30)));
+  assert.equal(got.count, 30);
+  assert.equal(got.approx, undefined);
+  assert.equal(got.problem, undefined);
+});
+
+test('The most common problem is returned when there is no count; none when no frame names one', async () => {
+  const refused = (problem) => ({ strip: null, full: [], empty: [], strips: 0, problem });
+  assert.equal((await countFrames(colourFrames, [0, 1, 2], async (f) => refused(f.i === 1 ? 'foil' : 'unclear'))).problem, 'unclear');
+  assert.equal((await countFrames(colourFrames, [0, 1], async () => ({ strip: null, full: [], empty: [], strips: 0 }))).problem, undefined);
+});

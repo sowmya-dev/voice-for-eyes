@@ -208,3 +208,33 @@ The system SHALL ask the two sharpest frames at the same time and, when they do 
 #### Scenario: Frames disagree
 - **WHEN** the first two frames give 4 and 5
 - **THEN** the next two are asked together and a number is accepted only if at least two frames show it and no other number has as many
+
+### Requirement: Approximate count when a few pockets are unclear
+The system SHALL, when a clear strip is seen with at most 2 pockets `unclear` and at least one tablet, return no `count` but an `approx` reading of the tablets, empty pockets and unclear pockets seen. The browser SHALL accept an `approx` that at least two frames show and say it as "at least N tablets", never as a plain number, and SHALL NOT remember it as the strip's count.
+
+#### Scenario: One unclear pocket
+- **WHEN** the model reads 29 tablets, 0 empty and 1 `U` in two frames
+- **THEN** the result has no `count` and `approx` of 29 tablets and 1 unclear, and the assistant says it can see at least 29 tablets and 1 pocket was unclear, without asking for the strip again
+
+#### Scenario: Too many unclear pockets
+- **WHEN** the model marks 3 or more pockets `U`
+- **THEN** the result has no `approx` and the assistant asks for the strip again as before
+
+#### Scenario: Frames differ on the approximate reading
+- **WHEN** the frames give different approximate readings and no two are the same
+- **THEN** nothing approximate is said, and an unclear frame is not counted as having seen nothing, so the next two frames are still asked
+
+### Requirement: The request names the problem
+The system SHALL carry the reason a reading gave no count (`unclear`, `blurry`, `foil`, `strips`, `inconsistent` or `bad_answer`) as `problem` in the detector result, and the browser SHALL ask for the strip again with a request that fits the most common `problem`, falling back to the request for `why` and then to the general request.
+
+#### Scenario: Glare
+- **WHEN** most frames give no count because of unclear pockets and no approximate reading is accepted
+- **THEN** the assistant asks to hold the strip flat, tilt it away from shine and use good light
+
+#### Scenario: Blurry frames
+- **WHEN** the server refused the frames as too blurry
+- **THEN** the assistant asks to hold still and use more light
+
+#### Scenario: No problem given
+- **WHEN** a detector gives no `problem`
+- **THEN** the request is chosen by `why` exactly as before

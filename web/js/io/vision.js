@@ -134,12 +134,15 @@ export async function readCloud(frames, used, post, encode = (picture) => toJpeg
 // tell the person: 'unavailable' (the service), 'nothing_found', 'disagree', 'few_frames', or null when something
 // was seen but not a whole strip.
 const FRAMES_ASKED = 4;
-const sawPockets = (f) => f != null && (f.full?.length > 0 || f.empty?.length > 0 || Number.isInteger(f.count));
+// A frame with an approximate reading saw pockets too: it was unsure of one or two, so more frames are worth asking.
+const sawPockets = (f) => f != null && (f.full?.length > 0 || f.empty?.length > 0 || Number.isInteger(f.count) || f.approx != null);
 
 export async function countFrames(frames, used, post) {
   if (used.length < 2) return { count: null, empty: null, strips: 0, why: 'few_frames' };
   const size = { width: frames[0].width, height: frames[0].height };
-  const votes = { count: new Map(), empty: new Map() };
+  const votes = { count: new Map(), empty: new Map(), approx: new Map() };
+  const approxOf = new Map(); // the vote key -> the reading it stands for
+  const problems = [];
   const vote = (kind, n) => { if (n != null) votes[kind].set(n, (votes[kind].get(n) ?? 0) + 1); };
   const ranked = (kind) => [...votes[kind].values()].sort((a, b) => b - a);
   const decided = (kind) => { const [top = 0, next = 0] = ranked(kind); return top >= 2 && top > next; };
@@ -152,19 +155,25 @@ export async function countFrames(frames, used, post) {
     // A pill_present / no model gives its own count, which needs no strip outline (decision 22).
     vote('count', Number.isInteger(f?.count) ? f.count : reliableCount(f, 1, size));
     vote('empty', f?.empty?.length > 0 || f?.emptyKnown ? f.empty.length : null); // a reader of every pocket can say none are empty
+    if (f?.approx) { const key = `${f.approx.pills},${f.approx.empty},${f.approx.unsure}`; approxOf.set(key, f.approx); vote('approx', key); }
+    if (f?.problem) problems.push(f.problem);
   };
   (await Promise.all(order.slice(0, 2).map((index) => post(frames[index])))).forEach(take);
-  const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && votes.empty.size === 1 && decided('empty');
+  // Two frames showing the same approximate reading end the asking too: more frames would cost time for a small gain.
+  const agree = votes.count.size === 1 ? decided('count') : votes.count.size === 0 && ((votes.empty.size === 1 && decided('empty')) || decided('approx'));
   if (!agree && found.some(sawPockets) && order.length > 2) (await Promise.all(order.slice(2).map((index) => post(frames[index])))).forEach(take); // two that saw nothing: more would not help
   const count = winner('count');
   const empty = winner('empty');
+  const approx = count === null && decided('approx') ? approxOf.get(winner('approx')) : null;
+  // The reason most frames gave no count, so the request can say what helps.
+  const problem = count === null ? [...new Set(problems)].sort((a, b) => problems.filter((p) => p === b).length - problems.filter((p) => p === a).length)[0] : null;
   let why = null;
   if (count === null && empty === null) {
     if (found.some((f) => f == null)) why = 'unavailable';
     else if (!found.some(sawPockets)) why = 'nothing_found';
     else if (votes.count.size) why = 'disagree';
   }
-  return { count, empty, ...(found.some((f) => f?.emptyKnown) && { emptyKnown: true }), strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)), why };
+  return { count, empty, ...(found.some((f) => f?.emptyKnown) && { emptyKnown: true }), strips: Math.max(0, ...found.map((f) => f?.strips ?? 0)), why, ...(approx && { approx }), ...(problem && { problem }) };
 }
 
 // Reads every copy upright and keeps what it finds. A strip can print the name along its length and the

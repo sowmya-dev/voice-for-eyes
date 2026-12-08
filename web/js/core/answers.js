@@ -87,6 +87,13 @@ export function countFrom(result, label) {
   return { n: total - empty, segments: [seg('count.from_pack', { total, empty, n: total - empty })] };
 }
 
+// Two frames showed the same few unclear pockets: "at least N", never a plain number (vision-model-pill-count decision 14).
+export function approxFrom(result) {
+  const a = result?.approx;
+  if (!a || !Number.isInteger(a.pills) || !Number.isInteger(a.unsure)) return null;
+  return a.unsure === 1 ? seg('count.approx_one', { n: a.pills }) : seg('count.approx', { n: a.pills, unsure: a.unsure });
+}
+
 // "What is written?": the kept lines, largest letters first, a page at a time. Dosage lines stay out,
 // so the dosage keeps its own safety rules.
 export const DOSAGE_LINE = /\b(dos(e|age)|directed|times (a|per) day|daily|once|twice|thrice|every \d+ ?(hours?|hrs?))\b/i;

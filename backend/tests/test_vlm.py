@@ -247,7 +247,7 @@ def test_blurry_frame_asks_no_model_and_is_logged(monkeypatch, caplog):
     monkeypatch.setenv("OPENROUTER_API_KEY", "k")
     asked = fake_models(monkeypatch, [])
     got = client.post("/api/vision/fallback", json={"imageJpeg": b64(blurred_to(2, 11))}).json()
-    assert got == {"strip": None, "full": [], "empty": [], "strips": 0} and asked == []
+    assert got == {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "blurry"} and asked == []
     [line] = logged(caplog)
     assert line["detector"] == "vlm" and line["why"] == "blurry" and line["sharpness"] < 12 and line["model"] is None
 
@@ -306,3 +306,24 @@ def test_short_form_through_the_detector_and_the_instruction_asks_for_it(monkeyp
     got = post().json()
     assert got["count"] == 4 and got["emptyKnown"] is True
     assert '"grid"' in pocket_reader.PROMPT and "row and column" not in pocket_reader.PROMPT
+
+
+# ---------- approximate count and the problem (decisions 14 and 15) ----------
+def test_one_or_two_unclear_pockets_give_an_approximate_reading_and_never_a_count():
+    one = grid_read(grid(["PPPPP", "PPPEU"]))
+    assert "count" not in one and one["full"] == [] and one["empty"] == []
+    assert one["approx"] == {"pills": 8, "empty": 1, "unsure": 1} and one["problem"] == "unclear"
+    assert grid_read(grid(["PPPPP", "PPPUU"]))["approx"] == {"pills": 8, "empty": 0, "unsure": 2}
+
+
+def test_too_many_unclear_or_no_tablet_seen_gives_no_approximate_reading():
+    assert "approx" not in grid_read(grid(["PPPPP", "PPUUU"]))
+    assert "approx" not in grid_read(grid(["UEEEE"])) and "approx" not in grid_read(grid(["UUUU"]))
+
+
+def test_every_refusal_names_its_problem():
+    for a, why in [(answer(2, 5, side="foil"), "foil"), (answer(2, 5, strips_=2), "strips"),
+                   ({**answer(2, 5), "pockets": answer(2, 5)["pockets"][:9]}, "inconsistent"), ({"side": "clear"}, "bad_answer")]:
+        refused = read(a)
+        assert refused["problem"] == why and "approx" not in refused
+    assert "problem" not in read(answer(2, 5)), "a counted reading names no problem"

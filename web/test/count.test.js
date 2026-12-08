@@ -145,3 +145,46 @@ test('Empty sentences exist in every language', () => {
     }
   }
 });
+
+// ---------- approximate count and the request that names the problem (decisions 14 and 15) ----------
+test('A few unclear pockets: "at least N" is said once, not remembered as the count, and the strip is not asked for again', async () => {
+  const t = setup({ counts: [{ count: null, empty: null, strips: 1, approx: { pills: 29, empty: 0, unsure: 1 }, problem: 'unclear' }] });
+  await t.hear('How many tablets are there?');
+  assert.ok(said(t, /^I can see at least 29 tablets, but 1 pocket was hard to see/), t.text());
+  assert.ok(!said(t, /show me the entire strip|tilt it away/i), t.text());
+  assert.ok(!said(t, /^I can see 29 tablets\./), 'never a plain number');
+});
+
+test('Two unclear pockets say how many', async () => {
+  const t = setup({ counts: [{ count: null, empty: null, strips: 1, approx: { pills: 28, empty: 0, unsure: 2 }, problem: 'unclear' }] });
+  await t.hear('How many tablets are there?');
+  assert.ok(said(t, /at least 28 tablets, but 2 pockets were hard to see/), t.text());
+});
+
+test('Glare: the request tells the person to tilt the strip away from shine', async () => {
+  const t = setup({ counts: [{ count: null, empty: null, strips: 1, problem: 'unclear' }, { count: 12, empty: 0 }] });
+  await t.hear('How many tablets are there?');
+  assert.ok(said(t, /tilt it away from any shine/), t.text());
+  assert.ok(said(t, /I can see 12 tablets/), t.text());
+});
+
+test('Blurry: the request asks to hold still and use more light', async () => {
+  const t = setup({ counts: [{ count: null, empty: null, strips: 0, problem: 'blurry' }, { count: 6, empty: 0 }] });
+  await t.hear('How many tablets are there?');
+  assert.ok(said(t, /too blurry\. Please hold still and use more light/), t.text());
+});
+
+test('No problem given: the request follows why, as before', async () => {
+  const t = setup({ counts: [{ count: null, empty: null, strips: 0, why: 'disagree' }, { count: 6, empty: 0 }] });
+  await t.hear('How many tablets are there?');
+  assert.ok(said(t, /I got different numbers/), t.text());
+});
+
+test('The new strings exist in every language', async () => {
+  for (const lang of ['en', 'hi', 'te', 'kn']) {
+    for (const [key, vars] of [['count.approx', { n: 5, unsure: 2 }], ['count.approx_one', { n: 5 }], ['count.glare', {}]]) {
+      const text = renderSegments([seg(key, vars)], lang);
+      assert.ok(text && !text.includes('count.') && !text.includes('{'), `${lang} ${key}: ${text}`);
+    }
+  }
+});

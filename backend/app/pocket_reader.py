@@ -23,6 +23,7 @@ PROMPT = (
     "Small blank bumps that never held a tablet are not pockets. If only the foil back can be seen, report side foil."
 )
 LETTERS = {"P": "pill", "E": "empty", "U": "unclear"}
+APPROX_MAX_UNSURE = 2  # shortcut: a fixed limit; with more unsure pockets the "at least" would say too little, so no number
 
 
 def vlm_problem() -> str | None:
@@ -88,7 +89,12 @@ def check_answer(a: dict) -> str | None:
 def to_result(a: dict, reason: str | None) -> dict:
     """The common detector result. A refused reading carries no count and no pocket, but still says how many strips were seen."""
     if reason:
-        return {"strip": None, "full": [], "empty": [], "strips": a.get("strips", 0) if isinstance(a.get("strips"), int) else 0}
+        refused = {"strip": None, "full": [], "empty": [], "strips": a.get("strips", 0) if isinstance(a.get("strips"), int) else 0, "problem": reason}
+        unsure = sum(p["status"] == "unclear" for p in a["pockets"]) if reason == "unclear" else 0
+        pills = sum(p["status"] == "pill" for p in a["pockets"]) if reason == "unclear" else 0
+        if reason == "unclear" and pills and unsure <= APPROX_MAX_UNSURE:  # never a count: the browser says "at least"
+            refused["approx"] = {"pills": pills, "empty": sum(p["status"] == "empty" for p in a["pockets"]), "unsure": unsure}
+        return refused
     cell = lambda p: {"row": p["row"], "col": p["col"]}
     full = [cell(p) for p in a["pockets"] if p["status"] == "pill"]
     return {"strip": None, "full": full, "empty": [cell(p) for p in a["pockets"] if p["status"] == "empty"], "count": len(full), "emptyKnown": True, "strips": 1}
@@ -129,7 +135,7 @@ async def read_pockets(image: str) -> dict:
         return {"error": "unavailable"}
     reading = {"cropped": prepared["cropped"], "sharpness": prepared["sharpness"], **numbers(None)}
     if prepared["blurry"]:
-        return {"strip": None, "full": [], "empty": [], "strips": 0, "reading": {**reading, "why": "blurry", "model": None}}
+        return {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "blurry", "reading": {**reading, "why": "blurry", "model": None}}
     picture = base64.b64encode(prepared["jpeg"]).decode()
     key, limited, unusable = env("OPENROUTER_API_KEY"), False, False
     for model in vlm_models():
@@ -152,5 +158,5 @@ async def read_pockets(image: str) -> dict:
         # A refusal is final: a second model never overrules a model that read the strip and was unsure.
         return {**to_result(answer, why), "reading": {**reading, **numbers(answer), "why": why, "model": model}}
     if unusable:
-        return {"strip": None, "full": [], "empty": [], "strips": 0, "reading": {**reading, "why": "bad_answer", "model": None}}
+        return {"strip": None, "full": [], "empty": [], "strips": 0, "problem": "bad_answer", "reading": {**reading, "why": "bad_answer", "model": None}}
     return {"error": "rate_limited" if limited else "unavailable"}

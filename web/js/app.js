@@ -12,7 +12,9 @@ import { createCamera } from './io/camera.js';
 import { createVision } from './io/vision.js';
 import { createStt } from './io/stt.js';
 import { createTts } from './io/tts.js';
-import { createRenderer } from './ui/render.js';
+import { publish } from './ui/store.js';
+import { startShell } from './ui/shell.js';
+import { mountUi } from './ui/App.jsx';
 
 const SETTINGS_KEY = 'voai.settings';
 const LOG_SIZE = 200;
@@ -38,6 +40,8 @@ const saveSettings = () => {
 };
 
 const strings = await fetch('/strings.json').then((r) => r.json());
+startShell({ strings });
+mountUi({ onAction, strings });
 let status = { voice: false, cloud: false, visionFallback: false, textReader: 'device', keys: {}, countKey: 'roboflow', reachable: false };
 let view = blankView('en');
 const flags = { camera: null, mic: null, voice: null, ocr: 'loading', noVoice: false, needsTap: false, reading: false };
@@ -48,8 +52,6 @@ const ui = { settings, panel: 'answer', muted: false, torchOn: false, partial: '
 const { log, flush: flushLog } = createLog({ send: sendLogs, size: LOG_SIZE });
 setInterval(flushLog, 2000);
 window.addEventListener('pagehide', () => flushLog(true));
-
-const renderer = createRenderer({ onAction });
 
 // A step run without its key joins the banner; the step itself goes on as before. A fault in the banner
 // is logged and never reaches the conversation.
@@ -86,7 +88,7 @@ function redraw() {
     flags.reading && !['reading', '1', '1b', '5d'].includes(view.screen) && 'reading',
   ].filter(Boolean);
   ui.health = status.health;
-  renderer.draw(view, ui, strings[view.lang]);
+  publish(view, ui);
 }
 
 const camera = createCamera(document.getElementById('video'));

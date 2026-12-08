@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLog, toEntry, BATCH, MAX_ENTRY } from '../js/io/logs.js';
-import { serviceRows } from '../js/ui/render.js';
+import { serviceRows } from '../js/ui/helpers.js';
 
 const quiet = () => { const debug = console.debug; console.debug = () => {}; return () => { console.debug = debug; }; };
 

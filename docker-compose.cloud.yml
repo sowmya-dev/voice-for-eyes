@@ -1,0 +1,40 @@
+# Laid over docker-compose.release.yml on the cloud server:
+#   docker compose -f docker-compose.release.yml -f docker-compose.cloud.yml up -d
+# Only Caddy is published. It does not start until all four values are set in .env.
+
+# Logs hold what people said and the text of their labels: at most 50 MB per container.
+x-server: &server
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  caddy:
+    <<: *server
+    image: caddy:2.11-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:?SITE_HOST is not set}
+      APP_TOKEN: ${APP_TOKEN:?APP_TOKEN is not set}
+      GATE_PASSWORD_HASH: ${GATE_PASSWORD_HASH:?GATE_PASSWORD_HASH is not set}
+      GATE_COOKIE: ${GATE_COOKIE:?GATE_COOKIE is not set}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - web
+
+  web:
+    <<: *server
+    ports: !reset []
+
+  backend:
+    <<: *server
+
+volumes:
+  caddy_data:

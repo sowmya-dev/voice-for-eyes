@@ -15,7 +15,7 @@ Caddy gets and renews the certificate itself. nginx and the backend do not chang
 
 ### D3. The gate is in Caddy (Agreed)
 `allow <=> header(Authorization) == "Bearer " + APP_TOKEN or cookie(voai_gate) == GATE_COOKIE or basic_auth(password)`
-`basic_auth ok -> Set-Cookie voai_gate (HttpOnly, Secure, SameSite=Strict)`
+`basic_auth ok -> Set-Cookie voai_gate (HttpOnly, Secure, SameSite=Strict, 30 days)`
 No backend code. The cookie is needed because browsers do not send a password on a WebSocket.
 
 ### D4. The speech stream treats a missing Origin as the POST routes do (Agreed)
@@ -26,15 +26,15 @@ A native app sends no `Origin`. Browsers always send one, so other websites are 
 `on release: copy release.yml -> docker compose pull && up -d`
 No automatic deployment to keep secure.
 
-### D6. Administration through Google's tunnel (Proposed)
+### D6. Administration through Google's tunnel (Agreed)
 `firewall: allow tcp 80,443 from anywhere; tcp 22 only from Google's IAP range`
 No SSH port open to the internet.
 
-### D7. A fixed address, with a name from sslip.io unless a domain is given (Proposed)
+### D7. A fixed address, with a name from sslip.io unless a domain is given (Agreed)
 `host = DOMAIN or "<ip>.sslip.io"`
 Works with no domain to buy. A domain can replace it later by changing one value; installed apps would then need the new address.
 
-### D8. Log limit (Proposed)
+### D8. Log limit (Agreed)
 `logging: json-file, max-size 10m, max-file 5, per container`
 
 ## High-level architecture flow

@@ -19,7 +19,8 @@ def too_many_calls(calls: deque = cloud_calls, limit: int = CALLS_PER_MINUTE) ->
     return False
 
 
-def from_this_site(headers) -> bool:
-    """True when the browser says the request came from this app, so another website cannot spend the keys."""
+def from_another_site(headers) -> bool:
+    """True when a browser says the request came from another website, which must not spend the keys.
+    A client that is not a browser sends no Origin; on the cloud server the gate decides who it is."""
     origin = headers.get("origin")
-    return bool(origin) and urlsplit(origin).netloc == headers.get("host")
+    return bool(origin) and urlsplit(origin).netloc != headers.get("host")

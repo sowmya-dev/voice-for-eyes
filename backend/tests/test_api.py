@@ -171,6 +171,11 @@ def test_speech_without_a_key_says_so():
     assert (message["event"], message["code"], message["is_fatal"]) == ("error", "key_not_set", True)
 
 
+def test_speech_accepts_an_app_that_sends_no_origin():
+    with client.websocket_connect("/ws/stt?language_code=auto") as socket:
+        assert socket.receive_json()["code"] == "key_not_set"
+
+
 def test_speech_refuses_other_websites_and_unknown_languages(monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "k")
     for path, headers in [("/ws/stt?language_code=auto", {"origin": "https://evil.example"}), ("/ws/stt?language_code=xx-XX", ORIGIN)]:

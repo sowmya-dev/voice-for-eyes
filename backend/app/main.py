@@ -22,7 +22,7 @@ from . import agent, cloud, health, logs, ocr, speech, strips, tts
 from .clients import close_all
 from .config import begin_call, env, flow_log, log
 from .agent import conversation
-from .guard import from_this_site
+from .guard import from_another_site
 from .ocr import text_reader
 from .strips import POCKET_DETECTORS, pocket_detector
 
@@ -68,8 +68,8 @@ CALLS = {"/api/tts": ("speak", flow_log), "/api/cloud": ("ask-cloud", flow_log),
 
 @app.middleware("http")
 async def refuse_other_websites(request, call_next):
-    # Browsers send an Origin header with cross-site POSTs; tools without one are not browsers.
-    if request.method == "POST" and request.headers.get("origin") and not from_this_site(request.headers):
+    # Browsers send an Origin header with cross-site POSTs.
+    if request.method == "POST" and from_another_site(request.headers):
         return JSONResponse({"error": "forbidden"}, status_code=403)
     return await call_next(request)
 

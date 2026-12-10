@@ -8,5 +8,5 @@ Prerequisites, not tasks: a Google Cloud project with billing, `gcloud auth logi
 - [x] 1.3 [Requirement: Logs limited in size] Add the log limit to `docker-compose.cloud.yml`. Verify: "Oldest dropped".
 
 ## 2. Server
-- [ ] 2.1 [Requirement: Runs from a released version] Create the VM, install Docker, and run the release with its own `.env`. Verify: "Known version", "Restart", "Keys stay on the server".
-- [ ] 2.2 [Requirement: Reached only over HTTPS] Fixed address, firewall and certificate. Verify: "Secure address", "Plain HTTP", "Other ports closed".
+- [x] 2.1 [Requirement: Runs from a released version] Create the VM, install Docker, and run the release with its own `.env`. Verify: "Known version", "Restart", "Keys stay on the server".
+- [x] 2.2 [Requirement: Reached only over HTTPS] Fixed address, firewall and certificate. Verify: "Secure address", "Plain HTTP", "Other ports closed".

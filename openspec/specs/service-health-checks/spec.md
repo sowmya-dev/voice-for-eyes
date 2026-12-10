@@ -49,7 +49,7 @@ The system SHALL read the health check policy and timeout from `.env`, each opti
 - **THEN** its default is used and a warning is logged once
 
 ### Requirement: App follows service health
-`/api/status` SHALL report each service's latest health as `ok`, `down`, `not_set` or `unchecked`. A service found `down` SHALL be treated as not set up until the container restarts: with Google Cloud Vision down, labels SHALL be read on the device without first calling Google; with Roboflow down, the strip-detection fallback SHALL be off; with Sarvam down, voice input SHALL be reported unavailable, the conversation SHALL use the app's own rules, and replies SHALL use the on-device voice. A service that is `unchecked` SHALL be used as it is today. Settings SHALL list each of the three services as working, down, not set or not checked yet.
+`/api/status` SHALL report each service's latest health as `ok`, `down`, `not_set` or `unchecked`. A service found `down` SHALL be treated as not set up until the container restarts: with Google Cloud Vision down, labels SHALL be read on the device without first calling Google; with Roboflow down, the strip-detection fallback SHALL be off; with Sarvam down, voice input SHALL be reported unavailable, the conversation model SHALL be off, and replies SHALL use the on-device voice. A service that is `unchecked` SHALL be used as it is today. Settings SHALL list each of the three services as working, down, not set or not checked yet.
 
 #### Scenario: Status reports health
 - **WHEN** the browser asks `/api/status` after the checks have run
@@ -65,7 +65,7 @@ The system SHALL read the health check policy and timeout from `.env`, each opti
 
 #### Scenario: Sarvam down
 - **WHEN** Sarvam was found down
-- **THEN** voice input is reported unavailable, the conversation uses the app's own rules, and replies use the on-device voice
+- **THEN** voice input is reported unavailable, the conversation model is off, and replies use the on-device voice
 
 #### Scenario: Not checked yet
 - **WHEN** a request arrives before a service's first check finishes

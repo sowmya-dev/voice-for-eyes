@@ -29,6 +29,8 @@ Every other setting (engines, health checks, Roboflow workspace and class names)
 
 ## How it works
 
+New feature? [docs/where-to-work.md](docs/where-to-work.md) says whether to build it here or in [VoAI-core](https://github.com/Saketh-77/VoAI-core). See also the [architecture diagrams](docs/architecture/c4.md) and the [API contract](docs/api/contract.md).
+
 ```text
 mic    -> /ws/stt -> Sarvam speech-to-text -> conversation -> fixed safety rules
 camera -> sharpest frames -> Google Cloud Vision or PaddleOCR -> label rules

@@ -6,7 +6,7 @@ Draws the app's screens with React while keeping the voice, camera and screen-re
 ## ADDED Requirements
 
 ### Requirement: Screens are React components
-The system SHALL draw the header, every screen, the notices, the navigation line and the camera buttons as React function components that read only the `View` (see `core/contract.js`) and the device state. Each button SHALL keep its `data-key`, accessible name and action. Text from the camera, the user or the cloud SHALL be rendered as text, never as markup.
+The system SHALL draw the header, every screen, the notices, the navigation line and the camera buttons as React function components that read only the `View` (`VoAI-core`'s `src/contract.js`) and the device state. Each button SHALL keep its `data-key`, accessible name and action. Text from the camera, the user or the cloud SHALL be rendered as text, never as markup.
 
 #### Scenario: Same screens as before
 - **WHEN** the assistant publishes a `View` for each screen
@@ -29,14 +29,14 @@ The system SHALL draw the header, every screen, the notices, the navigation line
 - **THEN** it reports no hook-rule or accessibility errors
 
 ### Requirement: Screen state in a store
-The system SHALL hold what the screens draw (the `View` and the app's device state) in one Redux Toolkit store, replaced as a whole each time the app publishes, and the components SHALL read it with selectors. The assistant, the rules and the device code (`core/` and `io/`) SHALL NOT import React or Redux. When a redraw replaces the screen under a focused button, focus SHALL return to the button with the same `data-key`.
+The system SHALL hold what the screens draw (the `View` and the app's device state) in one Redux Toolkit store, replaced as a whole each time the app publishes, and the components SHALL read it with selectors. The device code (`io/`) SHALL NOT import React or Redux. When a redraw replaces the screen under a focused button, focus SHALL return to the button with the same `data-key`.
 
 #### Scenario: A published View is drawn
 - **WHEN** the app publishes a new `View`
 - **THEN** the components show it, and the store holds a copy that later changes to the app's own objects cannot alter
 
-#### Scenario: Core and device code stay free of React
-- **WHEN** the imports of the shared core (`voai-core`) and `web/js/io/` are scanned
+#### Scenario: Device code stays free of React
+- **WHEN** the imports of `web/js/io/` are scanned
 - **THEN** none of them imports React, react-dom, Redux or the store
 
 #### Scenario: Focus is kept
@@ -44,7 +44,7 @@ The system SHALL hold what the screens draw (the `View` and the app's device sta
 - **THEN** that button has focus afterwards
 
 ### Requirement: Camera and announcements stay outside React
-The system SHALL NOT draw the camera `<video>`, the live regions (`#announce`, `#keyStatus`), the key banner or the camera overlay from React. The preview element SHALL be the same element on every screen. The announcement region SHALL say each new answer once, assertively for a warning or an emergency and politely otherwise. The key banner and its status line SHALL behave as in `missing-key-banner`.
+The system SHALL NOT draw the camera `<video>`, the live regions (`#announce`, `#keyStatus`), the key banner or the camera overlay from React. The preview element SHALL be the same element on every screen. The announcement region SHALL say each new answer once, assertively for a warning or an emergency and politely otherwise. The key banner and its status line SHALL behave as in `missing-key-banner: Key banner on screen`.
 
 #### Scenario: Preview survives screen changes
 - **WHEN** the screen changes several times
@@ -77,13 +77,6 @@ The system SHALL build the app's own JavaScript as minified bundles for producti
 - **WHEN** the first-load bundle is larger than the budget
 - **THEN** the build fails and names the size and the budget
 
-### Requirement: Reply text loads on demand
-The system SHALL load the reply text of every language except English when that language is first used, and SHALL NOT make a reply in a language before its text is loaded. When the text cannot be loaded, the reply SHALL be made in English and the next request SHALL try again.
-
-#### Scenario: Reply text loads when a language is first used
-- **WHEN** the user speaks Tamil for the first time
-- **THEN** the Tamil reply text is fetched before the reply is made, the first-load bundle does not contain it, and asking for it again fetches nothing
-
-#### Scenario: Reply text cannot be loaded
-- **WHEN** a language's reply text cannot be fetched, for example offline before the language was ever used
-- **THEN** the reply is made in English, the failure is logged to the console, and the next request tries again
+#### Scenario: Reply text stays out of the first load
+- **WHEN** the app is built
+- **THEN** the first-load bundle does not contain the reply text of languages other than English

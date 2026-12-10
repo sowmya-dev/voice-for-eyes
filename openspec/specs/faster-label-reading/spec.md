@@ -7,7 +7,7 @@ Answers sooner by reading label text on the fastest part of the device that work
 ## Requirements
 
 ### Requirement: Fastest working text reader
-The system SHALL read label text on the device's graphics chip when one is available and works, and otherwise on its processor. A graphics reader that does not start, fails or stalls SHALL be replaced by the processor reader without losing the read. The same models and two-copy rules SHALL apply to both.
+The system SHALL read label text on the device's graphics chip when one is available and works, and otherwise on its processor. A graphics reader that does not start, fails or stalls SHALL be replaced by the processor reader without losing the read. Both SHALL use the same models.
 
 #### Scenario: Graphics chip works
 - **WHEN** the browser offers a working graphics chip

@@ -5,6 +5,7 @@ Spec-first development with OpenSpec. No feature code until the change's spec an
 - The ground rules (G1-G8) are in [`openspec/config.yaml`](openspec/config.yaml). Follow all of them.
 - The source prompt is `problem-statement.md`. Do not edit it. The map from the prompt to the specs is `openspec/traceability.md`.
 - Build order: `core-flow-mvp` comes first.
+- Before proposing a feature, check [`docs/where-to-work.md`](docs/where-to-work.md): anything the assistant understands, decides, remembers or says is built in `Saketh-77/VoAI-core`, not here.
 - Checks: `node openspec/check-rules.js` and `openspec validate --all --strict`.
 
 ## Write lock (G4)

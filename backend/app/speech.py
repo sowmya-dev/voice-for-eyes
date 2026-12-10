@@ -6,7 +6,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .clients import SarvamClient
 from .config import LANGUAGE_NAMES, UNDERSTOOD, begin_call, env, flow, log
-from .guard import from_this_site
+from .guard import from_another_site
 from .metrics import meter, note
 
 router = APIRouter()
@@ -73,7 +73,7 @@ async def to_browser(socket: WebSocket, upstream, identify=None) -> None:
 
 @router.websocket("/ws/stt")
 async def speech(socket: WebSocket, language_code: str = "auto"):
-    if not from_this_site(socket.headers) or language_code not in STT_LANGUAGES:
+    if from_another_site(socket.headers) or language_code not in STT_LANGUAGES:
         await socket.close(code=1008)
         return
     await socket.accept()

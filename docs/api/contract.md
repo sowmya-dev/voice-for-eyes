@@ -7,7 +7,7 @@
 - **Bodies:** JSON, UTF-8, at most 6 MB.
 - **Failure is a normal reply:** HTTP 200 with `{ "error": Code }`. Every app has its own fallback for each call.
 - **Other statuses:** `403 {error:"forbidden"}` (a browser page from another site), `413` (too large), `422` (body does not match the model), `429` (logs only). Treat any non-200 as `unavailable`.
-- **Token:** send `Authorization: Bearer <token>` whenever the app is configured with one. The cloud server will require it; a local server ignores it.
+- **Token:** send `Authorization: Bearer <token>` whenever the app is configured with one. The cloud server requires it on every request, the speech stream included, and answers `401` without it; a local server ignores it.
 - **Rate limits** are per server, shared by all users.
 - **Privacy:** the server logs the text it is sent and returns. Never put pictures or audio in `/api/log`.
 
@@ -167,7 +167,7 @@ Response 204, no body | 429 { error: "rate_limited" }
 ### WS /ws/stt
 `wss://<server>/ws/stt?language_code=auto` or `xx-IN` (any `Lang`, or `as brx doi kok ks mai mni ne sa sat sd ur`).
 
-Send `Origin: https://<server>`: today a client without it is closed with code 1008, as is an unknown language.
+An app sends no `Origin`. A browser's `Origin` must be the server's own: another website is closed with code 1008, as is an unknown language.
 
 | App sends | |
 |---|---|

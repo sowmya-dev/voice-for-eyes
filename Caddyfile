@@ -1,0 +1,18 @@
+# The cloud server's front door: HTTPS, then the app token, the gate cookie or the browser password.
+{$SITE_HOST} {
+	@known `header({'Authorization': 'Bearer {$APP_TOKEN}'}) || {http.request.cookie.voai_gate} == '{$GATE_COOKIE}'`
+	handle @known {
+		reverse_proxy web:3000
+	}
+	handle {
+		# route keeps this order. Caddy's own order sets headers before it checks the password,
+		# which would hand the cookie to anyone who is refused.
+		route {
+			basic_auth {
+				voai {$GATE_PASSWORD_HASH}
+			}
+			header +Set-Cookie "voai_gate={$GATE_COOKIE}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Strict"
+			reverse_proxy web:3000
+		}
+	}
+}

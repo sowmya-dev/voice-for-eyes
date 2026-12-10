@@ -36,7 +36,7 @@ The system SHALL hold what the screens draw (the `View` and the app's device sta
 - **THEN** the components show it, and the store holds a copy that later changes to the app's own objects cannot alter
 
 #### Scenario: Core and device code stay free of React
-- **WHEN** the imports of `web/js/core/` and `web/js/io/` are scanned
+- **WHEN** the imports of the shared core (`voai-core`) and `web/js/io/` are scanned
 - **THEN** none of them imports React, react-dom, Redux or the store
 
 #### Scenario: Focus is kept

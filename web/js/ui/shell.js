@@ -3,8 +3,8 @@
 import { store } from './store.js';
 import { fill } from './helpers.js';
 import { iconNode } from './icons.js';
-import { bannerText } from '../core/keybanner.js';
-import { LANGUAGES } from '../core/language.js';
+import { bannerText } from 'voai-core/keybanner.js';
+import { LANGUAGES } from 'voai-core/language.js';
 
 const $ = (id) => document.getElementById(id);
 const div = (className, text, role) => {

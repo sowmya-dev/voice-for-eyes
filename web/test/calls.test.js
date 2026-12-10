@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { postAgent, fetchSpeech, postOcr, takeCallStats } from '../js/io/api.js';
-import { setup, reading } from './helpers.js';
+import { setup, reading } from 'voai-core/testing.js';
 
 function fakeServer(delayMs = 0) {
   globalThis.fetch = async (path) => {

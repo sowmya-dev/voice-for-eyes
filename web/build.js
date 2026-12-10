@@ -14,7 +14,8 @@ await rm(out, { recursive: true, force: true });
 await mkdir(`${out}/vendor/models`, { recursive: true });
 await mkdir(`${out}/vendor/ort`, { recursive: true });
 
-for (const file of ['index.html', 'styles.css', 'strings.json', 'sw.js']) await cp(file, `${out}/${file}`);
+for (const file of ['index.html', 'styles.css', 'sw.js']) await cp(file, `${out}/${file}`);
+await cp(new URL(import.meta.resolve('voai-core/strings.json')), `${out}/strings.json`);
 await cp(`${design}/tokens.css`, `${out}/tokens.css`);
 
 const app = await buildApp(`${out}/js`);

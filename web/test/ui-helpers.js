@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 GlobalRegistrator.register();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-export const strings = JSON.parse(readFileSync(path.join(root, 'strings.json'), 'utf8'));
+export const strings = JSON.parse(readFileSync(new URL(import.meta.resolve('voai-core/strings.json')), 'utf8'));
 
 // The page's own body, so the regions the UI mounts into and the live regions are the real ones.
 export const resetPage = () => {
@@ -32,7 +32,7 @@ export const ui = await import(pathToFileURL(path.join(out, 'ui.mjs')).href);
 export const { render, screen, cleanup, act, fireEvent } = await import('@testing-library/react');
 
 // A View with the screen's fields, from the contract's blank one.
-export const { blankView } = await import('../js/core/contract.js');
+export const { blankView } = await import('voai-core/contract.js');
 export const viewOf = (fields) => ({ ...blankView('en'), ...fields });
 export const uiOf = (fields = {}) => ({
   settings: { speechRate: 1, cloudHelp: false, alwaysListening: true, torchAtStart: false },

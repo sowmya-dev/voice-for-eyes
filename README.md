@@ -35,7 +35,7 @@ camera -> sharpest frames -> Google Cloud Vision or PaddleOCR -> label rules
        -> spoken reply (Sarvam voice, else the device's voice)
 ```
 
-- `web/js/core/`: conversation, safety, expiry and label logic (plain, tested functions)
+- [`voai-core`](https://github.com/Saketh-77/VoAI-core): conversation, safety, expiry and label logic, shared with the mobile apps. `web/package.json` pins one release
 - `web/js/io/`, `web/js/ui/`: camera, speech, OCR and screens
 - `backend/app/`: one file per flow (`speech.py`, `tts.py`, `agent.py`, `ocr.py`, `strips.py`, `pocket_reader.py`, `strip_prep.py`, `cloud.py`, `health.py`, `logs.py`)
 - `openspec/`: specs, designs and tasks; `LEDGER.md`: build status

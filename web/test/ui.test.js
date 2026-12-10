@@ -146,13 +146,14 @@ test('Focus is kept: a redraw that replaces the focused button gives focus back'
   assert.equal(document.activeElement.dataset.key, 'back');
 });
 
-test('Core and device code stay free of React: nothing under core/ or io/ imports React, Redux or the store', () => {
+test('Core and device code stay free of React: nothing in the shared core or io/ imports React, Redux or the store', () => {
   const files = (dir) => readdirSync(dir).flatMap((name) => {
     const full = path.join(dir, name);
     return statSync(full).isDirectory() ? files(full) : full.endsWith('.js') ? [full] : [];
   });
   const root = new URL('../js', import.meta.url).pathname;
-  for (const file of [...files(path.join(root, 'core')), ...files(path.join(root, 'io'))]) {
+  const core = path.dirname(new URL(import.meta.resolve('voai-core/contract.js')).pathname);
+  for (const file of [...files(core), ...files(path.join(root, 'io'))]) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /from ['"](react|react-dom|react-redux|@reduxjs\/toolkit|redux)[/'"]|ui\/store/, file);
   }
 });

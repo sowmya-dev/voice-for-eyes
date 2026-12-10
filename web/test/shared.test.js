@@ -1,11 +1,11 @@
-// assistant-structure: Shared lists agree. The server and the browser each hold a list; these tests read the
-// Python source and fail when the two differ.
+// assistant-structure: Shared lists agree. The server and the shared core each hold a list; these tests read the
+// Python source and fail when it differs from the pinned voai-core release.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LANGUAGES, REGISTRY } from '../js/core/language.js';
-import { TOPICS, COMMANDS } from '../js/core/agent.js';
-import { isMedicalAdvice } from '../js/core/safety.js';
+import { LANGUAGES, REGISTRY } from 'voai-core/language.js';
+import { TOPICS, COMMANDS } from 'voai-core/agent.js';
+import { isMedicalAdvice } from 'voai-core/safety.js';
 
 const python = (file) => readFileSync(new URL(`../../backend/app/${file}`, import.meta.url), 'utf8');
 const list = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -41,17 +41,7 @@ test('Medical words: both rules hold the core words, in every language', () => {
   assert.ok(!rule.test('what is around me') && !isMedicalAdvice('A table by the window.'));
 });
 
-// ---------- Assistant in separate modules, App wiring in its own module ----------
-import { readdirSync } from 'node:fs';
-
-test('Smaller modules: no file of the core logic is over 600 lines', () => {
-  const dir = new URL('../js/core/', import.meta.url);
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-    const lines = readFileSync(new URL(file, dir), 'utf8').split('\n').length;
-    assert.ok(lines <= 600, `${file} has ${lines} lines`);
-  }
-});
-
+// ---------- App wiring in its own module ----------
 test('Ports built elsewhere: app.js gets its ports from io/ports.js', () => {
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.match(app, /import \{[^}]*createPorts[^}]*\} from '\.\/io\/ports\.js'/);

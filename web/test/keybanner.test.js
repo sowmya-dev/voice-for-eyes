@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setup } from './helpers.js';
-import { BANNER_MS, KEY_OF, bannerText, createKeyBanner } from '../js/core/keybanner.js';
+import { setup } from 'voai-core/testing.js';
+import { BANNER_MS, KEY_OF, bannerText, createKeyBanner } from 'voai-core/keybanner.js';
 import { getStatus } from '../js/io/api.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const strings = JSON.parse(read('../strings.json'));
+const strings = JSON.parse(read(import.meta.resolve('voai-core/strings.json')));
 const NONE = { sarvam: false, google: false, roboflow: false, openrouter: false };
 const ALL = { sarvam: true, google: true, roboflow: true, openrouter: true };
 

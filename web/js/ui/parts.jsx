@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { ICONS } from './icons.js';
 import { useAction } from './context.js';
 import { fill } from './helpers.js';
-import { render as sentence } from '../core/templates.js';
+import { render as sentence } from 'voai-core/templates.js';
 
 export function Icon({ name, size = 24, className }) {
   return (

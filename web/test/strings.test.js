@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { route } from '../js/core/intent.js';
+import { route } from 'voai-core/intent.js';
 
 const load = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const strings = load('../strings.json');
+const strings = load(import.meta.resolve('voai-core/strings.json'));
 const design = load('../../docs/design/voai/strings.json');
 const tokens = readFileSync(new URL('../../docs/design/voai/tokens.css', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');

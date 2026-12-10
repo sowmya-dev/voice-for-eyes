@@ -1,10 +1,10 @@
 // Wires the camera, microphone, speech and screens to the assistant.
 // Only settings are stored. Labels, questions and answers stay in memory and go when the page closes.
-import { createAssistant } from './core/assistant.js';
-import { createKeyBanner } from './core/keybanner.js';
-import { blankView } from './core/contract.js';
-import { isEcho } from './core/echo.js';
-import { render } from './core/templates.js';
+import { createAssistant } from 'voai-core/assistant.js';
+import { createKeyBanner } from 'voai-core/keybanner.js';
+import { blankView } from 'voai-core/contract.js';
+import { isEcho } from 'voai-core/echo.js';
+import { render } from 'voai-core/templates.js';
 import { fetchSpeech, getStatus, sendLogs, takeCallStats } from './io/api.js';
 import { agentFor, createPorts } from './io/ports.js';
 import { createLog } from './io/logs.js';

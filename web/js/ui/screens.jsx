@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { useT } from './context.js';
 import { fill, countRequestTitle, serviceRows } from './helpers.js';
 import { Asked, Button, Card, Dots, Icon, MicBlock, RiskCard, Tiles, Toggle } from './parts.jsx';
-import { render as sentence } from '../core/templates.js';
+import { render as sentence } from 'voai-core/templates.js';
 
 const Said = ({ view }) => <div className="spoken">{view.spoken}</div>;
 const CleanNote = ({ t }) => <div className="card note">{t.cleanNote}</div>;

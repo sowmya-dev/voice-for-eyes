@@ -1,8 +1,8 @@
 // Spoken replies. Sarvam's voice comes through our server. If it cannot be used, only a browser voice that the
 // privacy rule allows stands in: one on the device, or an online one only while cloud help is on.
 // The browser's speak() is never called without such a voice: with none set, it may pick an online voice itself.
-import { LANGUAGES } from '../core/language.js';
-import { forSpeech } from '../core/speech.js';
+import { LANGUAGES } from 'voai-core/language.js';
+import { forSpeech } from 'voai-core/speech.js';
 
 const FADE_SECONDS = 0.15;
 const VOICES_WAIT_MS = 1000;

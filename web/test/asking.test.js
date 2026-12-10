@@ -3,11 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setup, reading } from './helpers.js';
+import { setup, reading } from 'voai-core/testing.js';
 import { countRequestTitle } from '../js/ui/helpers.js';
-import { render, loadReplyText } from '../js/core/templates.js';
+import { render, loadReplyText } from 'voai-core/templates.js';
 
-const strings = JSON.parse(readFileSync(new URL('../strings.json', import.meta.url), 'utf8'));
+const strings = JSON.parse(readFileSync(new URL(import.meta.resolve('voai-core/strings.json')), 'utf8'));
 const CANT = { count: null, empty: null, strips: 1 };
 const TWO_STRIPS = { count: null, empty: null, strips: 2 };
 const times = (t, pattern) => t.said.filter((s) => pattern.test(s.text)).length;

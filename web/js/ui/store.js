@@ -1,7 +1,7 @@
 // What the screens draw: a copy of the assistant's View and the app's device state.
 // The app publishes after every change; Immer freezes what it stores, so only deep copies go in.
 import { configureStore, createSlice } from '@reduxjs/toolkit';
-import { blankView } from '../core/contract.js';
+import { blankView } from 'voai-core/contract.js';
 
 const slice = createSlice({
   name: 'screen',

@@ -1,6 +1,6 @@
 // The assistant's ports: what it uses to speak, read, wait, call out and draw, built from the app's pieces.
-import { REGISTRY } from '../core/language.js';
-import { todayFrom } from '../core/expiry.js';
+import { REGISTRY } from 'voai-core/language.js';
+import { todayFrom } from 'voai-core/expiry.js';
 import { postAgent, postCloud } from './api.js';
 import { toBase64 } from './vision.js';
 

@@ -119,4 +119,4 @@ Proposed, to agree when the haptics design is reviewed:
 
 ## Added on 2026-12-10: one repository per product part
 - Each repository owns the specs, design and code for its own features: the core, the web app with the backend, and each mobile app. `docs/where-to-work.md` (here and in the core) says where a new feature goes.
-- Each repository's `docs/architecture/c4.md` carries the same overall part (system context and containers), then its own component and flow diagrams. VoAI-iOS and VoAI-Android start with both.
+- Every repository, including each new app, carries the same short `docs/architecture/c4.md`: two diagrams only, a functional flow and a technical flow.

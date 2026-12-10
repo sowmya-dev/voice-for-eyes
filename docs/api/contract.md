@@ -8,6 +8,7 @@
 - **Failure is a normal reply:** HTTP 200 with `{ "error": Code }`. Every app has its own fallback for each call.
 - **Other statuses:** `403 {error:"forbidden"}` (a browser page from another site), `413` (too large), `422` (body does not match the model), `429` (logs only). Treat any non-200 as `unavailable`.
 - **Token:** send `Authorization: Bearer <token>` whenever the app is configured with one. The cloud server requires it on every request, the speech stream included, and answers `401` without it; a local server ignores it.
+- **Address and token:** each app takes both from its own configuration. The server's owner gives them out; neither is written in this repository.
 - **Rate limits** are per server, shared by all users.
 - **Privacy:** the server logs the text it is sent and returns. Never put pictures or audio in `/api/log`.
 

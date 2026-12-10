@@ -21,7 +21,26 @@ Copy `.env.example` to `.env`, fill in what you have, then run `docker compose u
 
 Every other setting (engines, health checks, Roboflow workspace and class names) is explained in `.env.example`. Service health is in `docker compose logs backend` and in Settings.
 
-**Privacy:** while the microphone is on, audio streams to Sarvam, and every spoken reply's text is sent to be voiced. Label photos go to Google only when its key is set. The server has no sign-in, so run it only on a network you trust.
+**Privacy:** while the microphone is on, audio streams to Sarvam, and every spoken reply's text is sent to be voiced. Label photos go to Google only when its key is set. A local run has no sign-in, so use it only on a network you trust; a [server](#deploy-to-a-server) adds one.
+
+## Deploy to a server
+
+Any Linux server (Intel or AMD) with Docker and a recent Docker Compose, with ports 80 and 443 open. [Caddy](Caddyfile) adds HTTPS and lets in only the app token or the browser password.
+
+1. On the server, fetch the files of one [release](https://github.com/sowmya-dev/voice-for-eyes/releases):
+
+       v=v11   # the release to run
+       curl -fLO https://github.com/sowmya-dev/voice-for-eyes/releases/download/$v/docker-compose.release.yml
+       for f in docker-compose.cloud.yml Caddyfile; do curl -fLO https://raw.githubusercontent.com/sowmya-dev/voice-for-eyes/$v/$f; done
+
+2. Beside them, make `.env` with your keys and the four server settings in `.env.example`: `SITE_HOST`, `APP_TOKEN`, `GATE_COOKIE`, `GATE_PASSWORD_HASH`.
+3. Start it, then open `https://<SITE_HOST>` and sign in as `voai`:
+
+       docker compose -f docker-compose.release.yml -f docker-compose.cloud.yml up -d
+
+**Updating is by hand:** a merge makes a new release but does not change any server. Fetch the newer files, run the same command with `pull`, then with `up -d`. The paid services are checked once each time the backend starts.
+
+**Mobile apps** take the server's address and `APP_TOKEN` as configuration. The owner of the server gives them out; neither belongs in this repository.
 
 ## What to say
 

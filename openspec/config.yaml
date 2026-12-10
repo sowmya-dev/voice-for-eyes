@@ -3,6 +3,7 @@ schema: spec-driven
 context: |
   Spec-first development. Specs are the source of truth and must match problem-statement.md.
   Departures from it are recorded in openspec/traceability.md.
+  Behaviour that voai-core decides on its own is specified in Saketh-77/VoAI-core, not here (docs/api/core-contract.md).
   Ground rules:
   G1. Every feature change, big or small, is its own OpenSpec change.
   G2. Each added or modified requirement maps to exactly one task, and each task to exactly one requirement.

@@ -2,6 +2,33 @@
 
 Each row maps a statement in [`problem-statement.md`](../problem-statement.md) to a requirement, written as `capability: Requirement name`. Each capability is its own change in `openspec/changes/<capability>/`. Each requirement has one task in that change. The specs are the source of truth. If they differ from the prompt, fix the spec or record the decision here.
 
+**Since 2026-12-10** the requirements that the shared core decides are specified in [VoAI-core](https://github.com/Saketh-77/VoAI-core/tree/main/openspec). A row below that names one of these capabilities and requirements points there:
+
+| Capability | Requirements now in VoAI-core |
+|---|---|
+| `agent-context-and-caching` | Shorter history for wording; Cloud history stays small |
+| `assistant-structure` | Assistant in separate modules |
+| `cloud-assistance` | Never safety or dosage; Limited cloud use |
+| `conversational-agent` | Understood by the model; Natural replies around fixed facts; Checked before it is spoken; Emergencies before the model; Actions chosen by the model; Conversation like a person; Rules when the model is unavailable; What the agent is told |
+| `expiry-soon-warning` | Time left before expiry; Expiry-soon notice; Expiry answer |
+| `failure-recovery` | Noisy speech; Repeat after clarification; Unknown intent ladder; Clean before asking again; Unreadable label response; Retry limit for an unreadable label; Nothing from unclear text; Whole strip for a count; Camera check first; Cut strip |
+| `fewer-calls-core-flow` | Answer and offer in one reply; Fixed lines spoken as written; Cloud label reads capped |
+| `flow-metrics` | Reading results logged |
+| `label-image-processing` | Two-copy agreement; Turned label; Count needs a full pocket; Label read by two readers; Chosen reader then device reader |
+| `label-reading-screen` | No label reading on the landing screen; Label reading screen |
+| `language-support` | Explicit language change; Reply language; Supported languages; Language detection and switching; Language drives processing; Reply text loads on demand |
+| `medicine-label-reading` | Identify medicine; Purpose from bundled table; Admit what is unreadable; Conversational replies; Count from the printed total; Everything printed, by size; Every printed entry; Composition and description; Replies from templates; Printed information only; Food labels and follow-ups; Two strips in view |
+| `missing-key-banner` | Missing key banner |
+| `pill-count-flow` | Count by vote across frames; Reason for no count; At least N tablets; The request names the problem |
+| `safety-rules` | Rules apply to every interaction; Label-only expiry and dosage; No dose advice; Expiry dates need the EXP marker; Expired warning; No dosage for expired medicine; Risk confirmation; No medicine recommendation; Asked about taking more; Expired medicine already taken; Feeling unwell after taking a medicine; Serious symptoms |
+| `session-memory` | RAM-only session memory; Label gathered across reads; Answer from the remembered label; Count gathered with the label; Medicines shown earlier; Session state kept and shown; Follow-up general questions; Replay repeated questions |
+| `shared-clients-and-timeouts` | Device reading stops early |
+| `shared-core` | Core logic in its own repository; Core runs without a browser; Versioned releases; Documented host contract |
+| `surroundings-description` | Offline surroundings response; Describe surroundings |
+| `ui-screens` | Voice decides the screen; Global voice commands; Finish the task first; Pause and resume; Retry screens within 3 attempts; Interface language |
+| `vision-model-pill-count` | Count without reading the label; Empty pockets are told; Frames asked together |
+| `voice-interaction` | Rule-based intent routing; Single interaction pipeline |
+
 ## 1. Users
 | Prompt statement | Spec |
 |---|---|
@@ -25,7 +52,7 @@ Each row maps a statement in [`problem-statement.md`](../problem-statement.md) t
 |---|---|
 | Rules apply to every interaction | safety-rules: Rules apply to every interaction |
 | 22 languages and English, accents, mixed | language-support: Supported languages |
-| Detect per utterance, switch when confident | language-support: Language detection and switching |
+| Detect per utterance, switch when confident | language-support: Spoken language identification, Language detection and switching |
 | Saying a language name changes it | language-support: Explicit language change |
 | Reply language and no-voice case | language-support: Reply language |
 | Noise | failure-recovery: Noisy speech (see D7) |
@@ -54,7 +81,7 @@ Each row maps a statement in [`problem-statement.md`](../problem-statement.md) t
 | Expiry only beside "EXP" | safety-rules: Expiry dates need the EXP marker |
 | Keyword intents, no LLM | voice-interaction: Rule-based intent routing, now the fallback (see D18) |
 | Rule engine | safety-rules: Rules apply to every interaction |
-| Templates and TTS voice | medicine-label-reading: Spoken templates and voice |
+| Templates and TTS voice | medicine-label-reading: Replies from templates, Voice for replies |
 | Purpose from ingredient table | medicine-label-reading: Purpose from bundled table |
 | Printed quantities | medicine-label-reading: Printed information only |
 | Google voices cover 10 Indian languages | medicine-label-reading `design.md`, D5, R7 |

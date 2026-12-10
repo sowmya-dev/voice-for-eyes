@@ -45,19 +45,11 @@ Each call line SHALL carry the units its provider bills (`tokens_in`, `tokens_ou
 - **THEN** the line has the units and `cost_source` none
 
 ### Requirement: Results per class
-A strip check SHALL log its counts per class (`full`, `empty` and `count`). The browser SHALL log, for each label read, which fields were found and which were not, and for each count its result (`count`, `empty` and `strips`).
+A strip check SHALL log its counts per class (`full`, `empty` and `count`).
 
 #### Scenario: Strip counts per class
 - **WHEN** a strip check finds 4 full and 6 empty pockets
 - **THEN** its line says full 4 and empty 6
-
-#### Scenario: Label fields found and missing
-- **WHEN** a label read finds the name and the expiry but no batch
-- **THEN** its entry lists the name and expiry as found and the batch as missing
-
-#### Scenario: Count result logged
-- **WHEN** a count gives 4 with 6 used pockets
-- **THEN** a `count` entry says count 4, empty 6 and the strips seen
 
 ### Requirement: Log report
 `scripts/log-report.py` SHALL read the backend log (from `docker compose logs backend` or a file) and write `raw.jsonl` and `report.md` to `<directory>/<date>/`, where the directory is `--dir` or `LOG_REPORT_DIR` from `.env`, never fixed in the script. The report SHALL show, per flow, the calls, share ok, median and 95th percentile `ms`, errors by code, units and cost per currency, and the per-class results.

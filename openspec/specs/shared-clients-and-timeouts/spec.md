@@ -46,26 +46,7 @@ The system SHALL give the language-model label read its own time limit, separate
 
 #### Scenario: Fallback unchanged
 - **WHEN** a label read times out
-- **THEN** the reply says the read was unavailable and the browser uses the rules for the text it already read
-
-### Requirement: Device reading stops early
-The system SHALL stop turning the picture on the device reader as soon as every missing name or expiry has been found at some turn and confirmed by a second copy at that turn. The system SHALL record how many turns each read used and how long it took. A reading found at the upright turn SHALL still read no other turn.
-
-#### Scenario: Upright read is enough
-- **WHEN** the upright copies give both name and expiry
-- **THEN** no quarter turn is read
-
-#### Scenario: A turn confirms what is missing
-- **WHEN** one quarter turn shows the missing field and a second copy at that turn agrees
-- **THEN** the remaining quarter turns are not read
-
-#### Scenario: No turn confirms
-- **WHEN** no quarter turn shows a confirmed missing field
-- **THEN** all three quarter turns are read as before and the missing field stays missing
-
-#### Scenario: Cost recorded
-- **WHEN** a device read finishes
-- **THEN** the log entry for it has the number of turns read and the time in milliseconds
+- **THEN** the server answers that the read was unavailable
 
 ### Requirement: Recheck of a service found down
 The system SHALL, when a recheck interval is set, check again a service that was found down, at that interval, and use the service again once a check passes. With no interval set, the system SHALL NOT recheck, as agreed in `service-health-checks`. A service that is up SHALL NOT be rechecked.

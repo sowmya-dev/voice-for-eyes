@@ -116,3 +116,7 @@ Proposed, to agree when the haptics design is reviewed:
 - **Deploy:** without token or password, every route and the socket are refused; with them, `/api/status` and a spoken round trip work from a phone.
 - **Core:** its tests pass in `VoAI-core`; web tests and Docker build pass using the pinned release; the bundle runs in JavaScriptCore.
 - **iOS specs:** `openspec validate --all --strict` and the rules check pass.
+
+## Added on 2026-12-10: one repository per product part
+- Each repository owns the specs, design and code for its own features: the core, the web app with the backend, and each mobile app. `docs/where-to-work.md` (here and in the core) says where a new feature goes.
+- Every repository, including each new app, carries the same short `docs/architecture/c4.md`: two diagrams only, a functional flow and a technical flow.

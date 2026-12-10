@@ -72,7 +72,7 @@ Speech-to-text for the 22 scheduled Indian languages and English SHALL use Sarva
 - **THEN** the system states that voice input is unavailable
 
 ### Requirement: Label text reading
-When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHALL read label text with Google Cloud Vision document text detection, called from the app server on two differently made pictures of the label: the sharpest original colour frame, and the cleaned copy (the sharpest frames aligned, averaged, contrast-enhanced, sharpened and enlarged), and SHALL accept a field only when both agree. The camera SHALL be asked for frames up to 1920 pixels wide. Cloud Vision reads text in any direction, so a vertical name and a horizontal expiry SHALL be read in one look. Otherwise, and whenever Cloud Vision fails, takes longer than 10 seconds or reaches 20 calls a minute, OCR SHALL run in the browser on the user's device with PaddleOCR PP-OCRv5 Mobile. The key SHALL stay on the server.
+When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHALL read label text with Google Cloud Vision document text detection, called from the app server on two differently made pictures of the label: the sharpest original colour frame, and the cleaned copy (the sharpest frames aligned, averaged, contrast-enhanced, sharpened and enlarged). The camera SHALL be asked for frames up to 1920 pixels wide. Cloud Vision reads text in any direction, so a vertical name and a horizontal expiry SHALL be read in one look. Otherwise, and whenever Cloud Vision fails, takes longer than 10 seconds or reaches 20 calls a minute, OCR SHALL run in the browser on the user's device with PaddleOCR PP-OCRv5 Mobile. The key SHALL stay on the server.
 
 #### Scenario: Offline label
 - **WHEN** a label is read with no network, or with no Cloud Vision key
@@ -80,15 +80,12 @@ When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHAL
 
 #### Scenario: Read by Cloud Vision
 - **WHEN** the key is set and a label is read
-- **THEN** the sharpest colour frame and the cleaned copy are read by Cloud Vision and a field is accepted only when both agree
+- **THEN** the sharpest colour frame and the cleaned copy are read by Cloud Vision
 
-#### Scenario: Blurred label
-- **WHEN** a blurred label makes the raw frame misread the price and the cleaned copy read it correctly
-- **THEN** the two disagree, so no price is spoken, while the expiry that both read the same is accepted
 
 #### Scenario: Vertical name, horizontal expiry, read by the cloud
 - **WHEN** a bold coloured name runs along the strip and the expiry runs across it
-- **THEN** both are read in one look, and the name is taken from the size of its letters, not the length of the line
+- **THEN** both are read in one look
 
 #### Scenario: Cloud Vision unavailable
 - **WHEN** Cloud Vision returns an error, takes longer than 10 seconds or has reached 20 calls in a minute
@@ -136,7 +133,7 @@ The system SHALL log every flow it runs to the backend container's output, so th
 - **THEN** it is refused and nothing is written
 
 ### Requirement: Swappable vision engines
-Each vision job SHALL use an engine chosen in the server settings, through an adapter with fixed inputs and outputs, so that an engine is swapped by changing a setting and added by writing one adapter. `TEXT_READER` SHALL choose the label text reader: `google` (Google Cloud Vision on the server) or `device` (PaddleOCR in the browser); it SHALL default to `google` when the Vision key is set and `device` otherwise, and the device reader SHALL remain the fallback whenever the chosen reader gives no result. `POCKET_DETECTOR` SHALL choose the pocket detector: `roboflow` (the Roboflow YOLO models in `ROBOFLOW_MODEL_ID`), another detector registered behind the adapter (label-image-processing: Pills found by name), or `none`; it SHALL default to `roboflow`. An unknown value SHALL fall back to the default and be logged. The browser SHALL learn only which engines are in use and whether each service key is set (`missing-key-banner: Key status`), never a key.
+Each vision job SHALL use an engine chosen in the server settings, through an adapter with fixed inputs and outputs, so that an engine is swapped by changing a setting and added by writing one adapter. `TEXT_READER` SHALL choose the label text reader: `google` (Google Cloud Vision on the server) or `device` (PaddleOCR in the browser); it SHALL default to `google` when the Vision key is set and `device` otherwise. `POCKET_DETECTOR` SHALL choose the pocket detector: `roboflow` (the Roboflow YOLO models in `ROBOFLOW_MODEL_ID`), another detector registered behind the adapter (label-image-processing: Pills found by name), or `none`; it SHALL default to `roboflow`. An unknown value SHALL fall back to the default and be logged. The browser SHALL learn only which engines are in use and whether each service key is set (`missing-key-banner: Key status`), never a key.
 
 #### Scenario: Device reader chosen
 - **WHEN** `TEXT_READER=device` is set with a Vision key present

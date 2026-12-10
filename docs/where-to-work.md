@@ -36,3 +36,7 @@ Order of work:
 1. If the backend needs something new, add it there first. The contract only grows, so nothing breaks.
 2. Change the core and publish a release.
 3. Raise the pinned version in the web app (`web/package.json`), and later in each app.
+
+## Issues
+
+File an issue in the repository where the work happens. One that spans several goes in voice-for-eyes.

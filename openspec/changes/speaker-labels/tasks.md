@@ -1,0 +1,6 @@
+# Tasks
+
+## 1. Build
+- [ ] 1.1 [Requirement: Voices are told apart] Add the matching, the parameter, the label and the contract lines. Verify: "Same voice", "Another voice", "Too short", "After a reconnect", "Not asked for", "Contract".
+- [ ] 1.2 [Requirement: Voices stay in memory] Add the limits and expiry, and keep voices out of files and logs. Verify: "Nothing written", "Dropped when idle", "Bounded".
+- [ ] 1.3 [Requirement: Labelling never holds speech up] Send the transcript whatever labelling does. Verify: "Matching fails", "Matching slow", "No model".

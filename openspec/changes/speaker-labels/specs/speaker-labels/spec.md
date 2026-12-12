@@ -1,0 +1,58 @@
+## ADDED Requirements
+
+### Requirement: Voices are told apart
+When an app asks, the server SHALL label each finished sentence with the voice that spoke it, giving one voice the same label for as long as the app uses the same id. It SHALL give no label when it cannot judge. The API contract SHALL describe this.
+
+#### Scenario: Same voice
+- **WHEN** one person says two sentences
+- **THEN** both carry the same label
+
+#### Scenario: Another voice
+- **WHEN** a second person speaks
+- **THEN** their sentence carries a different label
+
+#### Scenario: Too short
+- **WHEN** a sentence lasts under 1.5 seconds
+- **THEN** it carries no label
+
+#### Scenario: After a reconnect
+- **WHEN** the stream reconnects with the same id and the same person speaks
+- **THEN** the label is the same as before
+
+#### Scenario: Not asked for
+- **WHEN** an app opens the stream without an id
+- **THEN** the sentences are as before and no voice is examined
+
+#### Scenario: Contract
+- **WHEN** an app developer reads the contract
+- **THEN** it describes the id and the label
+
+### Requirement: Voices stay in memory
+The server SHALL keep voice signatures in memory only, at most four for each id, SHALL drop them after ten idle minutes, and SHALL neither write nor log them or the audio.
+
+#### Scenario: Nothing written
+- **WHEN** sentences have been labelled
+- **THEN** no voice signature or audio is on disk or in a log
+
+#### Scenario: Dropped when idle
+- **WHEN** an id has been idle for ten minutes
+- **THEN** its voices are forgotten
+
+#### Scenario: Bounded
+- **WHEN** a fifth voice speaks, or more than 100 ids are in use
+- **THEN** the fifth voice gets no label, and the oldest id is forgotten
+
+### Requirement: Labelling never holds speech up
+The server SHALL send the transcript without a label when labelling fails, takes over half a second or has no model.
+
+#### Scenario: Matching fails
+- **WHEN** the voice model raises an error
+- **THEN** the sentence is sent as it came
+
+#### Scenario: Matching slow
+- **WHEN** matching takes over half a second
+- **THEN** the sentence is sent without a label
+
+#### Scenario: No model
+- **WHEN** the model file is missing
+- **THEN** speech works as before

@@ -3,6 +3,7 @@ import itertools
 import json
 import logging
 import os
+import re
 from contextvars import ContextVar
 from typing import Awaitable, Callable, Literal, NamedTuple
 
@@ -29,6 +30,18 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("voai")  # the system stream
 flow_log = logging.getLogger("voai.flow")  # service calls
 app_log = logging.getLogger("voai.app")  # the browser's entries
+
+
+class NoVoiceIds(logging.Filter):
+    """uvicorn writes the address of every websocket it accepts; the voice id is left out of it (speaker-labels)."""
+
+    def filter(self, record):
+        if isinstance(record.args, tuple):
+            record.args = tuple(re.sub(r"(voices=)[^&\s]*", r"\1-", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.error").addFilter(NoVoiceIds())
 
 
 def begin_call(name: str, numbered: bool = True) -> None:

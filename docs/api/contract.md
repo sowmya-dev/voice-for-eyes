@@ -168,6 +168,8 @@ Response 204, no body | 429 { error: "rate_limited" }
 ### WS /ws/stt
 `wss://<server>/ws/stt?language_code=auto` or `xx-IN` (any `Lang`, or `as brx doi kok ks mai mni ne sa sat sd ur`).
 
+Optional `&voices=<id>`: a random id the app makes, 16 to 64 of `A-Z a-z 0-9 _ -` (anything else is ignored). The server then tells speakers apart. Send the same id after a reconnect to keep the same labels; make a new one to forget them. Voice signatures are kept in memory only and dropped after ten idle minutes.
+
 An app sends no `Origin`. A browser's `Origin` must be the server's own: another website is closed with code 1008, as is an unknown language.
 
 | App sends | |
@@ -175,11 +177,13 @@ An app sends no `Origin`. A browser's `Origin` must be the server's own: another
 | `{ "event": "audio_input", "audio": string }` | base64 PCM, 16-bit, 16 kHz, mono; about 100 ms each, ≤64,000 characters |
 | `{ "event": "end" }` | no more audio |
 
+A message over 128 KB closes the stream (code 1009).
+
 | Server sends | |
 |---|---|
 | `{ "event": "session.begin" }` | listening |
 | `{ "event": "transcript.partial", "text" }` | while the user speaks |
-| `{ "event": "transcript.final", "text", "language"?, "language_confidence"?, "base_language"? }` | one utterance. Use `base_language` when present |
+| `{ "event": "transcript.final", "text", "language"?, "language_confidence"?, "base_language"?, "speaker"? }` | one utterance. Use `base_language` when present. `speaker` is `"1"` to `"4"`, only with `voices`; it is left out when the voice cannot be judged, for example on a sentence under 1.5 seconds |
 | `{ "event": "error", "code", "is_fatal", "message" }` | `code`: `key_not_set`, `invalid_subscription_key`, `unavailable`. If fatal, do not reconnect for the first two |
 
 Other events and fields may arrive. Ignore them.

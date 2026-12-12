@@ -45,7 +45,12 @@ export function createTts({
     job.playing = true;
     job.halt = () => playback.stop();
     job.begin();
-    await playback.done;
+    // Some phones never report the end. Later questions wait for this one, so a limit from the length backs it up.
+    let limit;
+    await Promise.race([playback.done, new Promise((resolve) => {
+      limit = setTimeout(() => { playback.stop(); resolve(); }, 4000 + (job.text.length * 200) / settings.speechRate);
+    })]);
+    clearTimeout(limit);
     return 'end';
   }
 

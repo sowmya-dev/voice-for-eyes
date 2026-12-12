@@ -22,14 +22,14 @@ test('Count not offered after it failed: no offer that would lead to "show me th
   assert.equal(times(t, OFFER), 0, t.text());
 });
 
-test('Count offered only when known: counted in the background, offered, answered from memory', async () => {
+test('Count offered only when known: counted in the background, offered, answered after one look', async () => {
   const t = setup({ readings: [reading()], counts: [{ count: 4 }] });
   await t.hear('What is this tablet?');
   assert.match(t.said.at(-1).text, OFFER);
   const reads = t.captures();
   t.clear();
   await t.hear('yes');
-  assert.equal(t.captures(), reads, 'no camera read');
+  assert.equal(t.captures(), reads + 1, 'one look, so a swapped strip gets its own warning');
   assert.match(t.said[0].text, /I can see 4 tablets/);
   assert.equal(times(t, SHOW), 0);
 });

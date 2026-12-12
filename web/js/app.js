@@ -135,7 +135,6 @@ async function hear(utterance) {
 const stt = createStt({
   onPartial: (text) => {
     if (isEcho(text, tts.audible())) return;
-    if (tts.speaking()) tts.stop(); // the user is speaking: stop at once
     ui.partial = text;
     redraw();
   },

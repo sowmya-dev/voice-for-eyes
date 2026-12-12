@@ -28,11 +28,15 @@ The system SHALL listen continuously without a wake word, detect where each utte
 - **THEN** speech from the user is not processed
 
 ### Requirement: Interruption
-The system SHALL allow the user to interrupt at any time, fading out its own speech immediately.
+The system SHALL allow the user to interrupt at any time. It SHALL not stop its speech merely because someone starts talking: each finished sentence goes to the product logic, which fades the speech out at once for "stop", an emergency or a command, and otherwise finishes the answer and takes the question next.
 
-#### Scenario: Interrupt an answer
-- **WHEN** the user starts speaking while an answer is being spoken
-- **THEN** the speech fades out immediately and the new utterance is processed
+#### Scenario: Stop while speaking
+- **WHEN** the user says "stop" while an answer is being spoken
+- **THEN** the speech fades out once the word has been heard
+
+#### Scenario: Question while speaking
+- **WHEN** someone asks another question while an answer is being spoken
+- **THEN** the answer is finished and the question is answered next
 
 ### Requirement: Uninterrupted capture
 The system SHALL keep the camera preview and listening running while it processes and speaks.

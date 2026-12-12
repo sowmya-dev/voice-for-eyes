@@ -27,6 +27,17 @@ When an app asks, the server SHALL label each finished sentence with the voice t
 - **WHEN** an app developer reads the contract
 - **THEN** it describes the id and the label
 
+### Requirement: The web app tells speakers apart
+The web app SHALL open its speech stream with a random id of its own for each page load, and SHALL hand each label to the product logic with the sentence.
+
+#### Scenario: One id for the page
+- **WHEN** the stream reconnects
+- **THEN** it carries the same id, and a newly opened page carries another
+
+#### Scenario: Label passed on
+- **WHEN** a sentence arrives with a label
+- **THEN** the product logic receives it with the sentence
+
 ### Requirement: Voices stay in memory
 The server SHALL keep voice signatures in memory only, at most four for each id, SHALL drop them after ten idle minutes, and SHALL neither write nor log them or the audio.
 

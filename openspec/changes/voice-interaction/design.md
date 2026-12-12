@@ -15,8 +15,8 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 
 ### 2. Interruption cancels the turn
 - **Status:** Proposed
-- **Plain English:** When the user speaks over an answer, the app fades out and forgets the unfinished work.
-- **Pseudo-technical:** `on vad.speechStart: if speaking then fadeOut(); turnId += 1; discard any result whose turnId is old`
+- **Plain English:** Speaking over an answer no longer cuts it off. "Stop", an emergency or a command does; another question waits its turn. This is decided by VoAI-core (`question-queue`, `speaker-queues`).
+- **Pseudo-technical:** `on transcript.final: core.hear(sentence, speaker)` ; `core: stop|emergency|command -> fadeOut ; else -> queue`
 
 ### 3. Pipeline as a list of stages
 - **Status:** Proposed
@@ -43,7 +43,7 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 Open app -> [capture on] -> mic -> VAD -> LID -> STT -> image -> OCR -> cross-check
                                                                           |
  memory <- speech <- response composer <- rule engine <- intent router <--+
-    new speech at any point: fade out, drop the old turn, start a new one
+    new speech at any point: the core cuts in (stop, emergency, command) or queues it
 ```
 
 ## Low-level component design

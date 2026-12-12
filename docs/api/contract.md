@@ -177,6 +177,8 @@ An app sends no `Origin`. A browser's `Origin` must be the server's own: another
 | `{ "event": "audio_input", "audio": string }` | base64 PCM, 16-bit, 16 kHz, mono; about 100 ms each, ≤64,000 characters |
 | `{ "event": "end" }` | no more audio |
 
+A message over 128 KB closes the stream (code 1009).
+
 | Server sends | |
 |---|---|
 | `{ "event": "session.begin" }` | listening |

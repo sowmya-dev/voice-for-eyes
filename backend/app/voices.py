@@ -11,6 +11,7 @@ MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "voice.onnx"  #
 RATE = 16000
 KEEP_BYTES = 60 * RATE * 2  # 16-bit audio
 MIN_BYTES = int(1.5 * RATE) * 2  # a shorter sentence cannot be judged
+MAX_BYTES = 5 * RATE * 2  # the start of a long sentence is enough, and more would take too long
 # shortcut: tried on computer voices only, tune with real ones
 SAME_VOICE = 0.6  # cosine
 MAX_VOICES = 4
@@ -28,7 +29,7 @@ class Recent:
         self.audio, self.dropped = bytearray(), 0
 
     def add(self, pcm: bytes) -> None:
-        self.audio += pcm
+        self.audio += pcm[:len(pcm) // 2 * 2]  # whole samples, or everything after would be out of step
         extra = len(self.audio) - KEEP_BYTES
         if extra > 0:
             del self.audio[:extra]
@@ -91,7 +92,7 @@ async def label(voice_id: str, pcm: bytes) -> str | None:
     if len(pcm) < MIN_BYTES:
         return None
     try:
-        found = await asyncio.wait_for(asyncio.to_thread(signature, pcm), LABEL_TIMEOUT_S)
+        found = await asyncio.wait_for(asyncio.to_thread(signature, pcm[:MAX_BYTES]), LABEL_TIMEOUT_S)
         return match(voice_id, found)
     except Exception as error:
         log.warning("voice labelling failed: %s", type(error).__name__)

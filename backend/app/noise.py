@@ -10,6 +10,11 @@ from .voices import RATE
 MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "denoise.onnx"  # GTCRN, fetched by the Dockerfile
 
 
+# shortcut: about 7.5 MB and a tenth of a core each on the 2 GB server; raise with a larger one
+MAX_FILTERS = 10
+active: set = set()
+
+
 def denoiser():
     import sherpa_onnx
 
@@ -28,12 +33,18 @@ class Filter:
 
     def __init__(self, stream):
         self.stream = stream
+        active.add(self)
+
+    def close(self) -> None:
+        active.discard(self)
+        self.stream = None
 
     def __call__(self, audio: str) -> str:
         if self.stream is None:
             return audio
         try:
-            samples = np.frombuffer(base64.b64decode(audio, validate=True), np.int16).astype(np.float32) / 32768
+            raw = base64.b64decode(audio, validate=True)
+            samples = np.frombuffer(raw, np.int16, count=len(raw) // 2).astype(np.float32) / 32768
             return encode(self.stream.run(samples, RATE))
         except Exception as error:
             log.warning("noise filter failed: %s", type(error).__name__)
@@ -51,6 +62,9 @@ class Filter:
 
 def new_filter() -> Filter | None:
     if env("DENOISE").lower() != "on":
+        return None
+    if len(active) >= MAX_FILTERS:
+        log.warning("noise filter skipped: %s streams are already filtered", len(active))
         return None
     try:
         if not MODEL_PATH.is_file():  # sherpa-onnx can end the process on a missing model

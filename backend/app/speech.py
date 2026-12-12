@@ -119,15 +119,20 @@ async def speech(socket: WebSocket, language_code: str = "auto", voices: str = "
         options["return_timestamps"] = "true"
 
         async def who(data):
-            start, end = data.get("start_s"), data.get("end_s")
-            return None if start is None or end is None else await label(voices, recent.between(start, end))
+            try:
+                pcm = recent.between(data["start_s"], data["end_s"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                return None  # no timestamps, or none that make sense
+            return await label(voices, pcm)
 
+    clean = None
     try:
         async with connect_sarvam(key, **options) as upstream:
             log.info("speech stream open")
             # Only automatic recognition needs the base language worked out from the words.
             identify = (lambda text: identify_base_language(key, text)) if language_code == "auto" else None
-            tasks = [asyncio.create_task(from_browser(socket, upstream, recent, new_filter())),
+            clean = new_filter()
+            tasks = [asyncio.create_task(from_browser(socket, upstream, recent, clean)),
                      asyncio.create_task(to_browser(socket, upstream, identify, who))]
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             # After a browser "end", give Sarvam a moment to send the last transcript.
@@ -150,5 +155,7 @@ async def speech(socket: WebSocket, language_code: str = "auto", voices: str = "
         except (RuntimeError, WebSocketDisconnect):
             pass  # the browser has already gone
     finally:
+        if clean:
+            clean.close()  # its memory is large and must not wait for the garbage collector
         note(seconds=round(time.monotonic() - started, 1))
         flow("stt-stream", meter=m, language_code=language_code, outcome="error" if failed else "ok", **({"error": failed} if failed else {}))

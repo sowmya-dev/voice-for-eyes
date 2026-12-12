@@ -212,3 +212,42 @@ def test_without_a_model_speech_works_as_before(monkeypatch, tmp_path):
     monkeypatch.setattr(speech, "model", voices.model)
     asked, finals = stream(monkeypatch, [person(1)])
     assert "return_timestamps" not in asked and finals[0]["text"] == "sentence 0" and "speaker" not in finals[0]
+
+
+# ---------- found by the stress test of 2026-12-12 ----------
+def test_only_the_start_of_a_long_sentence_is_examined(monkeypatch):
+    lengths = []
+    monkeypatch.setattr(voices, "signature", lambda pcm: lengths.append(len(pcm)) or np.eye(8)[1])
+    assert labels(stream(monkeypatch, [person(1, 20)])[1]) == ["1"]
+    assert lengths == [5 * SECOND]
+
+
+@pytest.mark.parametrize("start", [float("nan"), float("inf"), "soon", [1], {}])
+def test_a_timestamp_that_makes_no_sense_only_loses_the_label(monkeypatch, start):
+    real = speech.Recent.between
+    monkeypatch.setattr(speech.Recent, "between", lambda self, _, end_s: real(self, start, end_s))
+    final = stream(monkeypatch, [person(1)])[1][0]
+    assert final["text"] == "sentence 0" and "speaker" not in final
+
+
+def test_an_odd_byte_does_not_put_the_audio_out_of_step():
+    recent = voices.Recent()
+    recent.add(b"\x07")
+    recent.add(person(3, 1))
+    assert recent.between(0, 1) == person(3, 1)
+
+
+def test_the_id_is_not_written_to_the_server_log(caplog):
+    logger = logging.getLogger("uvicorn.error")
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    logger.info('%s - "WebSocket %s" [accepted]', "1.2.3.4", "/ws/stt?language_code=auto&voices=abcdefgh12345678")
+    assert "abcdefgh" not in caplog.text and "language_code=auto" in caplog.text
+
+
+def test_messages_are_limited_and_the_web_server_keeps_the_id_out_of_its_log():
+    root = Path(__file__).parents[2]
+    command = (root / "backend/Dockerfile").read_text().split("CMD [")[-1]
+    assert '"--ws-max-size", "131072"' in command and '"--ws-max-queue", "8"' in command
+    assert '"--ws-per-message-deflate", "false"' in command
+    location = (root / "nginx.conf").read_text().split("location /ws/")[1].split("}")[0]
+    assert "access_log off;" in location

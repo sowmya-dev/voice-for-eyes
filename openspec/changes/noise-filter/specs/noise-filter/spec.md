@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Background noise can be filtered
-When the setting is on, the server SHALL filter the speech before sending it to be recognised, and SHALL otherwise send it as it came. Voice matching SHALL use the unfiltered audio, and a filter that fails SHALL not stop speech.
+When the setting is on, the server SHALL filter the speech before sending it to be recognised, and SHALL otherwise send it as it came. Voice matching SHALL use the unfiltered audio, and a filter that fails SHALL not stop speech. A stream's filter SHALL be let go when the stream ends, and only so many streams SHALL be filtered at once as the server can hold.
 
 #### Scenario: Off by default
 - **WHEN** the setting is not set
@@ -18,6 +18,14 @@ When the setting is on, the server SHALL filter the speech before sending it to 
 #### Scenario: Filter fails
 - **WHEN** the filter raises an error or has no model
 - **THEN** the audio is sent as it came
+
+#### Scenario: Stream ends
+- **WHEN** a filtered stream closes
+- **THEN** its filter is released at once
+
+#### Scenario: Too many streams
+- **WHEN** as many streams as allowed are already filtered
+- **THEN** the next one is sent as it came
 
 #### Scenario: Documented
 - **WHEN** someone reads the example settings

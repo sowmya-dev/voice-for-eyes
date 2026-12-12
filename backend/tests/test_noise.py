@@ -37,6 +37,7 @@ def settings(monkeypatch, tmp_path):
     monkeypatch.setattr(noise, "denoiser", Halving)
     (tmp_path / "there.onnx").write_bytes(b"")  # the stand-in never reads it
     monkeypatch.setattr(noise, "MODEL_PATH", tmp_path / "there.onnx")
+    monkeypatch.setattr(noise, "active", set())
 
 
 class Sarvam:
@@ -147,3 +148,25 @@ def test_the_script_prints_both_transcripts(monkeypatch, tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "as recorded: heard" in printed and "filtered:    heard" in printed
     assert plain.sent == [FRAME, FRAME, "end"] and filtered.sent[0] != FRAME
+
+
+# ---------- found by the stress test of 2026-12-12 ----------
+def test_a_closed_stream_lets_its_filter_go(monkeypatch):
+    monkeypatch.setenv("DENOISE", "on")
+    relay(monkeypatch, [FRAME])
+    assert not noise.active
+
+
+def test_only_so_many_streams_are_filtered_at_once(monkeypatch):
+    monkeypatch.setenv("DENOISE", "on")
+    monkeypatch.setattr(noise, "MAX_FILTERS", 1)
+    first = noise.new_filter()
+    assert first and noise.new_filter() is None
+    first.close()
+    assert noise.new_filter()
+
+
+def test_an_odd_byte_does_not_turn_the_filter_off(monkeypatch):
+    monkeypatch.setenv("DENOISE", "on")
+    sent = relay(monkeypatch, [FRAME + b"\x07", FRAME])
+    assert [np.frombuffer(frame, np.int16)[0] for frame in sent[:2]] == [499, 499]

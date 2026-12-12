@@ -196,3 +196,19 @@ test('no wait between parts: the rest is fetched while the prepared sentence pla
   await question.tts.say('Do you understand the risk?', 'en');
   assert.equal(question.log.fetched.length, before, 'several sentences can be prepared');
 });
+
+test('a playback that never reports its end does not hold back what comes next', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const t = setup({ hold: true });
+  let result;
+  t.tts.say('A short answer.', 'en').then((r) => { result = r; });
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise(setImmediate); };
+  await settle();
+  context.mock.timers.tick(3000);
+  await settle();
+  assert.equal(result, undefined, 'still playing');
+  context.mock.timers.tick(10000);
+  await settle();
+  assert.equal(result, 'end');
+  assert.equal(t.log.stopped, 1);
+});

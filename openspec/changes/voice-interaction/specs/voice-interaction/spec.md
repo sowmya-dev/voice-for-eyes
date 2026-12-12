@@ -28,11 +28,15 @@ The system SHALL listen continuously without a wake word, detect where each utte
 - **THEN** speech from the user is not processed
 
 ### Requirement: Interruption
-The system SHALL allow the user to interrupt at any time. It SHALL not stop its speech merely because someone starts talking: each finished sentence goes to the product logic, which fades the speech out at once for "stop", an emergency or a command, and otherwise finishes the answer and takes the question next.
+The system SHALL allow the user to interrupt at any time. It SHALL not stop its speech merely because someone starts talking: each finished sentence goes to the product logic, which fades the speech out at once for "stop", an emergency or a command, and otherwise finishes the answer and takes the question next. A playback that never reports its end SHALL not hold back what comes next.
 
 #### Scenario: Stop while speaking
 - **WHEN** the user says "stop" while an answer is being spoken
 - **THEN** the speech fades out once the word has been heard
+
+#### Scenario: Playback never ends
+- **WHEN** the phone does not report that a spoken answer has ended
+- **THEN** the app stops waiting after a time based on the sentence's length and goes on
 
 #### Scenario: Question while speaking
 - **WHEN** someone asks another question while an answer is being spoken

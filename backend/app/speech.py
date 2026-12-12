@@ -10,6 +10,7 @@ from .clients import SarvamClient
 from .config import LANGUAGE_NAMES, UNDERSTOOD, begin_call, env, flow, log
 from .guard import from_another_site
 from .metrics import meter, note
+from .noise import Filter, new_filter
 from .voices import Recent, label, model
 
 router = APIRouter()
@@ -26,12 +27,19 @@ def connect_sarvam(key: str, **options):
     return SarvamClient.get(key).speech_to_text_realtime_streaming.connect(**options)  # one stream per session
 
 
+def stt_options(language_code: str) -> dict:
+    """The stream settings in the contract; scripts/noise-compare.py listens with the same ones."""
+    return {"language_code": language_code, "model": "saaras:v4", "mode": "codemix", "stream_type": "balanced",
+            "endpointing": "vad", "encoding": "linear16", "sample_rate": "16000",
+            "threshold": env("STT_THRESHOLD", "0.5"), "silence_duration_ms": env("STT_SILENCE_MS", "800")}
+
+
 async def fatal(socket: WebSocket, code: str, message: str) -> None:
     await socket.send_json({"event": "error", "code": code, "is_fatal": True, "message": message})
     await socket.close()
 
 
-async def from_browser(socket: WebSocket, upstream, recent: Recent | None = None) -> None:
+async def from_browser(socket: WebSocket, upstream, recent: Recent | None = None, clean: Filter | None = None) -> None:
     from sarvamai import RealtimeAudioInput, RealtimeEnd
 
     while True:
@@ -44,8 +52,13 @@ async def from_browser(socket: WebSocket, upstream, recent: Recent | None = None
                         recent.add(base64.b64decode(audio, validate=True))
                     except ValueError:
                         pass  # not base64: Sarvam is left to refuse it
-                await upstream.send_realtime_audio_input(RealtimeAudioInput(audio=audio))
+                if clean:  # after `recent`: voices are matched on the audio as it came
+                    audio = await asyncio.to_thread(clean, audio)
+                if audio:  # the filter may hold a little back
+                    await upstream.send_realtime_audio_input(RealtimeAudioInput(audio=audio))
         elif message.get("event") == "end":
+            if clean and (rest := clean.flush()):
+                await upstream.send_realtime_audio_input(RealtimeAudioInput(audio=rest))
             await upstream.send_realtime_end(RealtimeEnd())
             return
 
@@ -98,9 +111,7 @@ async def speech(socket: WebSocket, language_code: str = "auto", voices: str = "
     if not key:
         await fatal(socket, "key_not_set", "The speech key is not set.")
         return
-    options = {"language_code": language_code, "model": "saaras:v4", "mode": "codemix", "stream_type": "balanced",
-               "endpointing": "vad", "encoding": "linear16", "sample_rate": "16000",
-               "threshold": env("STT_THRESHOLD", "0.5"), "silence_duration_ms": env("STT_SILENCE_MS", "800")}
+    options = stt_options(language_code)
     # Voices are examined only when the app asks and the model is there.
     recent = Recent() if VOICES_ID.fullmatch(voices) and await asyncio.to_thread(model) else None
     who = None
@@ -116,7 +127,7 @@ async def speech(socket: WebSocket, language_code: str = "auto", voices: str = "
             log.info("speech stream open")
             # Only automatic recognition needs the base language worked out from the words.
             identify = (lambda text: identify_base_language(key, text)) if language_code == "auto" else None
-            tasks = [asyncio.create_task(from_browser(socket, upstream, recent)),
+            tasks = [asyncio.create_task(from_browser(socket, upstream, recent, new_filter())),
                      asyncio.create_task(to_browser(socket, upstream, identify, who))]
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             # After a browser "end", give Sarvam a moment to send the last transcript.

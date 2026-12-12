@@ -8,6 +8,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN mkdir models
 ADD --chmod=644 --checksum=sha256:ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b \
   https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx models/voice.onnx
+# The noise filter's model (GTCRN), used only with DENOISE=on.
+ADD --chmod=644 --checksum=sha256:e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534 \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/gtcrn_simple.onnx models/denoise.onnx
 COPY app/ app/
 USER nobody
 EXPOSE 8000

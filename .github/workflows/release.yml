@@ -71,7 +71,7 @@ jobs:
           yq '.services.web.image = strenv(WEB_IMAGE) | .services.backend.image = strenv(BACKEND_IMAGE) | del(.services.web.build) | del(.services.backend.build)' docker-compose.yml > docker-compose.release.yml
           docker compose -f docker-compose.release.yml config -q
           cat docker-compose.release.yml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: docker-compose-release
           path: |

@@ -5,8 +5,8 @@ The web app pins one VoAI-core release.
 
 ## Design decisions
 
-### D1. Take VoAI-core 1.5.0 (Agreed)
-`web/package.json: voai-core 1.2.0 -> 1.5.0`
+### D1. Take VoAI-core 1.6.2 (Agreed)
+`web/package.json: voai-core 1.2.0 -> 1.5.0 -> 1.6.2` (1.6.2: the usual-use line after the details, no limit on waiting questions; owner, 2026-12-13)
 The owner asked for the fixes to reach every app.
 
 ## High-level architecture flow
@@ -30,4 +30,4 @@ None.
 None.
 
 ## Risks
-- The web app has not been tried by hand with 1.5.0.
+- The web app has not been tried by hand with 1.6.2.

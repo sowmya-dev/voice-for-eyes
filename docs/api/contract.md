@@ -32,6 +32,7 @@
 | [`POST /api/tts`](#post-apitts) | Text to speech | 90 | 10 s |
 | [`POST /api/ocr`](#post-apiocr) | Label photos to text lines | 20 | 12 s |
 | [`POST /api/vision/fallback`](#post-apivisionfallback) | Find and count pills | 30, with `/api/cloud` | 15 s |
+| [`POST /api/path`](#post-apipath) | Objects in a photo of the path ahead | 40, and a daily cap | 3.5 s |
 | [`POST /api/cloud`](#post-apicloud) | Surroundings and general questions | 30, with pills | 30 s |
 | [`POST /api/log`](#post-apilog) | App log entries | 120 | |
 | [`WS /ws/stt`](#ws-wsstt) | Speech to text | | |
@@ -136,6 +137,19 @@ Pocket = Box & { confidence?: number }  // box detectors
        | { row, col: number }           // vision-model detector
 ```
 Which detector runs is a server setting, so handle both `Pocket` shapes and rely only on what is listed.
+```json
+{"imageJpeg": "aGk="}
+```
+
+### POST /api/path
+For the path screen (obstacle alerts). Send it only while cloud help is on: the photo goes to Google. The phone works out distance and side from each box; drop a reply that comes more than 2.5 s after its photo.
+```ts
+Request  { imageJpeg: string }  // base64 JPEG, ≤1,000,000 characters; send ≤640 px on the long side
+Response { objects: { name: string,                    // Cloud Vision's name, such as "Chair"
+                      score: number,                   // 0.5 to 1
+                      box: { x, y, w, h: number } }[] } // fractions of the image, top-left origin; ≤20, best first
+       | { error: "off" | "key_not_set" | "down" | "rate_limited" | "unavailable" | "too_large" }
+```
 ```json
 {"imageJpeg": "aGk="}
 ```

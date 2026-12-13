@@ -6,6 +6,7 @@
 /api/vision/fallback strip detection on Roboflow: a trained model when its id is configured, or SAM 3 when chosen
 /api/agent           conversation with Sarvam's model: understands an utterance (decide) or words a reply (word)
 /api/ocr             label text read by Google Cloud Vision
+/api/path            objects in a photo of the path ahead, found by Google Cloud Vision
 /api/log             the browser's log entries, written to the Docker log
 
 Each route lives in its own module (speech, tts, cloud, strips, agent, ocr, logs); this file wires them together.
@@ -18,7 +19,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from . import agent, cloud, health, logs, ocr, speech, strips, tts
+from . import agent, cloud, health, logs, ocr, path, speech, strips, tts
 from .clients import close_all
 from .config import begin_call, env, flow_log, log
 from .agent import conversation
@@ -39,7 +40,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Voice for Eyes", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-for module in (tts, cloud, agent, ocr, strips, speech, logs):
+for module in (tts, cloud, agent, ocr, strips, speech, logs, path):
     app.include_router(module.router)
 
 
@@ -62,7 +63,7 @@ def cloud_status():
 
 # Each /api path: the name its calls go by and the stream its http line is in (log-streams). Others are system, unnamed.
 CALLS = {"/api/tts": ("speak", flow_log), "/api/cloud": ("ask-cloud", flow_log), "/api/agent": ("agent", flow_log),
-         "/api/ocr": ("read-text", flow_log), "/api/vision/fallback": ("find-pockets", flow_log),
+         "/api/ocr": ("read-text", flow_log), "/api/path": ("find-objects", flow_log), "/api/vision/fallback": ("find-pockets", flow_log),
          "/api/status": ("status", log), "/api/cloud/status": ("cloud-status", log), "/api/log": ("browser-log", log)}
 
 

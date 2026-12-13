@@ -24,7 +24,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-redux": "9.3.1",
-    "voai-core": "https://github.com/Saketh-77/VoAI-core/releases/download/v1.6.2/voai-core-1.6.2.tgz"
+    "voai-core": "https://github.com/Saketh-77/VoAI-core/releases/download/v1.7.1/voai-core-1.7.1.tgz"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

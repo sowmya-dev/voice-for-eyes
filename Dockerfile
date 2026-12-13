@@ -10,7 +10,7 @@ COPY docs/design/voai/tokens.css /src/docs/design/voai/tokens.css
 COPY web/ ./
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/web/dist/ /usr/share/nginx/html/
 EXPOSE 3000

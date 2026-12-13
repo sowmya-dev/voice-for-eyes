@@ -31,7 +31,55 @@ def stt_options(language_code: str) -> dict:
     """The stream settings in the contract; scripts/noise-compare.py listens with the same ones."""
     return {"language_code": language_code, "model": "saaras:v4", "mode": "codemix", "stream_type": "balanced",
             "endpointing": "vad", "encoding": "linear16", "sample_rate": "16000",
-            "threshold": env("STT_THRESHOLD", "0.5"), "silence_duration_ms": env("STT_SILENCE_MS", "800")}
+            "threshold": env("STT_THRESHOLD", "0.5"), "silence_duration_ms": env("STT_SILENCE_MS", "600")}
+
+
+def settle_seconds() -> float:
+    """How long the words may stand unchanged before the sentence is ended for them; 0 turns that off."""
+    return float(env("STT_SETTLE_MS", "1600")) / 1000
+
+
+class Words:
+    """When the words of the sentence being heard last changed."""
+
+    def __init__(self):
+        self.text, self.since = "", 0.0
+
+    def heard(self, text: str) -> None:
+        if text != self.text:
+            self.text, self.since = text, time.monotonic()
+
+    def stalled(self, after: float) -> bool:
+        return after > 0 and bool(self.text) and time.monotonic() - self.since >= after
+
+
+class Upstream:
+    """The recognition stream the audio goes to now. A newer one is opened before the older one is ended."""
+
+    def __init__(self, connect):
+        self.connect, self.now, self.open_contexts = connect, None, []
+
+    async def open(self):
+        context = self.connect()
+        self.now = await context.__aenter__()
+        self.open_contexts.append(context)
+
+    async def close_oldest(self):
+        await self.open_contexts.pop(0).__aexit__(None, None, None)
+
+    async def __aenter__(self):
+        await self.open()
+        return self
+
+    async def __aexit__(self, *_):
+        while self.open_contexts:
+            await self.close_oldest()
+
+    async def send_realtime_audio_input(self, message):
+        await self.now.send_realtime_audio_input(message)
+
+    async def send_realtime_end(self, message):
+        await self.now.send_realtime_end(message)
 
 
 async def fatal(socket: WebSocket, code: str, message: str) -> None:
@@ -78,11 +126,15 @@ async def identify_base_language(key: str, text: str) -> dict:
     return {"base_language": found.language_code, "text": text}
 
 
-async def to_browser(socket: WebSocket, upstream, identify=None, who=None) -> None:
+async def to_browser(socket: WebSocket, upstream, identify=None, who=None, words: Words | None = None) -> None:
     async for message in upstream:
         if isinstance(message, bytes):
             continue
         data = message if isinstance(message, dict) else message.dict()
+        if words and data.get("event") == "transcript.partial":
+            words.heard(str(data.get("text", "")).strip())
+        elif words and data.get("event") == "transcript.final":
+            words.heard("")
         if identify and data.get("event") == "transcript.final" and str(data.get("text", "")).strip():
             try:
                 data = {**data, **await asyncio.wait_for(identify(data["text"]), LID_TIMEOUT_S)}
@@ -95,6 +147,31 @@ async def to_browser(socket: WebSocket, upstream, identify=None, who=None) -> No
         if data.get("event") == "transcript.final":
             flow("stt", text=data.get("text"), base_language=data.get("base_language"), language_code=data.get("language_code"))
         await socket.send_json(data)
+
+
+async def transcripts(socket: WebSocket, upstream: Upstream, identify=None, who=None, recent: Recent | None = None) -> None:
+    """Passes transcripts on until the service closes. Where other people keep talking, the service never hears a
+    silence: a sentence whose words stop changing is ended by ending its stream, after a new one has taken over."""
+    from sarvamai import RealtimeEnd
+
+    settle = settle_seconds()
+    while True:
+        words, stream = Words(), upstream.now
+        reading = asyncio.create_task(to_browser(socket, stream, identify, who, words))
+        try:
+            while not reading.done() and not words.stalled(settle):
+                await asyncio.wait([reading], timeout=0.2)
+            if reading.done():
+                return reading.result()
+            await upstream.open()
+            if recent:
+                recent.restart()  # the new stream counts its seconds from here
+            await stream.send_realtime_end(RealtimeEnd())  # the old one now sends what it heard
+            await asyncio.wait([reading], timeout=3)
+        finally:
+            reading.cancel()
+            await asyncio.gather(reading, return_exceptions=True)
+        await upstream.close_oldest()
 
 
 @router.websocket("/ws/stt")
@@ -127,13 +204,13 @@ async def speech(socket: WebSocket, language_code: str = "auto", voices: str = "
 
     clean = None
     try:
-        async with connect_sarvam(key, **options) as upstream:
+        async with Upstream(lambda: connect_sarvam(key, **options)) as upstream:
             log.info("speech stream open")
             # Only automatic recognition needs the base language worked out from the words.
             identify = (lambda text: identify_base_language(key, text)) if language_code == "auto" else None
             clean = new_filter()
             tasks = [asyncio.create_task(from_browser(socket, upstream, recent, clean)),
-                     asyncio.create_task(to_browser(socket, upstream, identify, who))]
+                     asyncio.create_task(transcripts(socket, upstream, identify, who, recent))]
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             # After a browser "end", give Sarvam a moment to send the last transcript.
             if tasks[0] in done and tasks[0].exception() is None and pending:

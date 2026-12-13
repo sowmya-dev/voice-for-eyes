@@ -33,6 +33,12 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Plain English:** Speech is sent through our server to Sarvam, so the secret key never reaches the browser.
 - **Pseudo-technical:** `browser <-> FastAPI backend (/ws/stt, pip install sarvamai; AsyncSarvamAI(api_subscription_key=env SARVAM_API_KEY).speech_to_text_realtime_streaming.connect(...)) <-> wss://api.sarvam.ai/speech-to-text-realtime/ws`
 
+### 5a. Ending a sentence in a full room
+- **Status:** Agreed (2026-12-13: the owner asked for questions to be understood in a room full of people)
+- **Plain English:** The service ends a sentence when it hears silence. With others talking it hears none, and the question waits. When the words have stopped changing, the server ends that stream, which makes the service send what it heard, and carries on with a new one.
+- **Pseudo-technical:** `silence 600 ms ; partial unchanged 1.6 s -> open next stream ; end old -> final ; close old`
+- **Measured on 2026-12-13** with made-up computer voices: with chatter, two questions 10 s apart arrived as one after 15 s. A flush, a speech-end message and a brief switch to manual endpointing produced no transcript; ending the stream did. The noise filter (`DENOISE`) let chatter into the question, so it stays off.
+
 ### 6. FastAPI backend
 - **Status:** Agreed (user, 2026-11-28)
 - **Plain English:** A small Python backend built with FastAPI holds the Sarvam key and relays speech. It runs as its own Docker service next to nginx, and the app still starts without a key.

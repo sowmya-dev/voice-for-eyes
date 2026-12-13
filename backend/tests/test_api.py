@@ -228,7 +228,48 @@ def test_speech_relay_passes_audio_and_transcripts_with_the_contract_settings(mo
     assert fake.sent[0] == "AAAA"
     assert fake.options == {"language_code": "auto", "model": "saaras:v4", "mode": "codemix", "stream_type": "balanced",
                             "endpointing": "vad", "encoding": "linear16", "sample_rate": "16000", "threshold": "0.5",
-                            "silence_duration_ms": "800"}
+                            "silence_duration_ms": "600"}
+
+
+def test_a_sentence_that_never_hears_silence_is_ended_for_it(monkeypatch):
+    """noisy-rooms: in a full room the words stop changing but the service goes on waiting."""
+    monkeypatch.setenv("SARVAM_API_KEY", "k")
+    monkeypatch.setenv("STT_SETTLE_MS", "100")
+    streams, closed = [], []
+
+    class Chatter(FakeSarvam):
+        def __init__(self):
+            super().__init__()
+            self.ended = asyncio.Event()
+
+        async def send_realtime_end(self, message):
+            self.ended.set()
+
+        async def __aiter__(self):
+            if len(streams) == 1:
+                yield {"event": "transcript.partial", "text": "what is this"}
+                await self.ended.wait()
+                yield {"event": "transcript.final", "text": "what is this"}
+            else:
+                await self.ended.wait()
+
+    class Connection:
+        async def __aenter__(self):
+            streams.append(Chatter())
+            return streams[-1]
+
+        async def __aexit__(self, *_):
+            closed.append(True)
+            return False
+
+    monkeypatch.setattr(speech, "connect_sarvam", lambda key, **options: Connection())
+    with client.websocket_connect("/ws/stt?language_code=hi-IN", headers=ORIGIN) as socket:
+        assert socket.receive_json()["event"] == "transcript.partial"
+        assert socket.receive_json()["text"] == "what is this"
+        socket.send_text(json.dumps({"event": "audio_input", "audio": "AAAA"}))
+        socket.send_text(json.dumps({"event": "end"}))
+    assert len(streams) == 2 and len(closed) == 2
+    assert streams[1].sent == ["AAAA"]  # the audio after the change goes to the new stream
 
 
 def relay_one(monkeypatch, language_code, text, identify):

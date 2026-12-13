@@ -32,6 +32,12 @@ All decisions are **Proposed**. None is agreed until we brainstorm this change.
 - **Plain English:** The Windows laptop has no Telugu or Kannada voice, so replies are spoken by Sarvam through our server. This sends the reply text, including medicine names and any printed dosage, to Sarvam. If Sarvam cannot be used, only a voice already on the device is used. An online browser voice is used only while cloud help is on. If nothing can speak, a warning sound plays and the screen says so.
 - **Pseudo-technical:** `say(text, lang): if server voice available: wav = POST /api/tts {text, lang, pace}; play through Web Audio (stop = 150 ms fade) ; else or on failure: voice = browser voices for lang where localService or cloudHelp; if voice: utterance.voice = voice; speak; else tone + notice, result 'unspoken'.  speak() is never called without an explicit voice.`
 
+### 4a. A livelier voice
+- **Status:** Proposed (the owner asked on 2026-12-13 for a more human voice; which voice is theirs to choose by ear)
+- **Plain English:** The same male voice, allowed to vary more. The voice and the amount are server settings.
+- **Pseudo-technical:** `tts(speaker = TTS_SPEAKER ?? shubh, temperature = TTS_TEMPERATURE ?? 0.8)`
+- **Checked on 2026-12-13:** strengths spoken at 0.8 in English, Hindi and Telugu were recognised back correctly.
+
 ### 5. How replies are made to sound natural
 - **Status:** Proposed (the user asked on 2026-11-28 for smoother voices)
 - **Plain English:** The voice read capital names letter by letter ("D O L O six five zero") in all four languages. Names are now said as words, and Sarvam's text clean-up is on. We kept the `bulbul:v3` voice. The newer `bulbul:v4-flash` conversational voices sound like a good fit, but in a round-trip check they gave a wrong or incomplete strength ("Dolo 615" in English; "650" cut short in Kannada), so they are not used. In Kannada the `v3` voice also failed on most strengths unless the digits are read one at a time (2 of 8 correct normally, 8 of 8 digit by digit).

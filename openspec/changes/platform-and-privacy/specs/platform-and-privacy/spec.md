@@ -71,6 +71,14 @@ Speech-to-text for the 22 scheduled Indian languages and English SHALL use Sarva
 - **WHEN** the stream cannot be opened
 - **THEN** the system states that voice input is unavailable
 
+#### Scenario: Sentence ends promptly
+- **WHEN** the user stops speaking in a quiet room
+- **THEN** the sentence is taken as finished after 0.6 seconds of silence
+
+#### Scenario: Others keep talking
+- **WHEN** other people keep talking after the user, so that no silence is heard, and the sentence's words have not changed for 1.6 seconds
+- **THEN** the sentence is ended and sent on, and listening continues on a new stream without the browser noticing
+
 ### Requirement: Label text reading
 When `GOOGLE_CLOUD_VISION_API_KEY` is set and the network works, the system SHALL read label text with Google Cloud Vision document text detection, called from the app server on two differently made pictures of the label: the sharpest original colour frame, and the cleaned copy (the sharpest frames aligned, averaged, contrast-enhanced, sharpened and enlarged). The camera SHALL be asked for frames up to 1920 pixels wide. Cloud Vision reads text in any direction, so a vertical name and a horizontal expiry SHALL be read in one look. Otherwise, and whenever Cloud Vision fails, takes longer than 10 seconds or reaches 20 calls a minute, OCR SHALL run in the browser on the user's device with PaddleOCR PP-OCRv5 Mobile. The key SHALL stay on the server.
 

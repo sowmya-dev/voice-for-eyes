@@ -30,7 +30,9 @@ class TtsRequest(BaseModel):
 async def ask_sarvam_tts(key: str, text: str, language_code: str, pace: float) -> list[str]:
     reply = await SarvamClient.get(key).text_to_speech.convert(
         # These settings passed a round-trip check of tablet strengths; bulbul:v4-flash did not.
-        text=text, language_code=language_code, model="bulbul:v3", speaker="shubh", enable_preprocessing=True, pace=pace,
+        text=text, language_code=language_code, model="bulbul:v3", speaker=env("TTS_SPEAKER", "shubh"), enable_preprocessing=True, pace=pace,
+        # Above the service's 0.6 the voice varies more, as a person's does; strengths were checked at 0.8.
+        temperature=float(env("TTS_TEMPERATURE", "0.8")),
         speech_sample_rate=24000, request_options={"timeout_in_seconds": 8, "max_retries": 0})
     return list(reply.audios)
 

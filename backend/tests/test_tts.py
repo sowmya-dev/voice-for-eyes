@@ -102,7 +102,7 @@ def test_the_voice_settings_that_passed_the_strength_check(monkeypatch):
 
     monkeypatch.setattr(sarvamai, "AsyncSarvamAI", FakeClient)
     assert asyncio.run(tts.ask_sarvam_tts("k", "Dolo 650", "te-IN", 1.0)) == ["AAAA"]
-    assert (asked["model"], asked["speaker"], asked["enable_preprocessing"]) == ("bulbul:v3", "shubh", True)
+    assert (asked["model"], asked["speaker"], asked["enable_preprocessing"], asked["temperature"]) == ("bulbul:v3", "shubh", True, 0.8)
 
 
 # ---------- fewer-calls-core-flow: Spoken replies reused ----------

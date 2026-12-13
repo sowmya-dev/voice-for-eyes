@@ -12,6 +12,10 @@ The web app SHALL speak each reply with Sarvam text-to-speech through the app se
 - **WHEN** an answer is ready and Sarvam can be used
 - **THEN** it is spoken with Sarvam's voice for that language
 
+#### Scenario: Lively voice
+- **WHEN** a reply is spoken with Sarvam
+- **THEN** the voice varies as a person's does, and medicine strengths are still said correctly
+
 #### Scenario: Sarvam unavailable
 - **WHEN** Sarvam cannot be used and the device has its own voice for the language
 - **THEN** the answer is spoken with that on-device voice

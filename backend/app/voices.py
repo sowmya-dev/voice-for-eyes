@@ -28,6 +28,10 @@ class Recent:
     def __init__(self):
         self.audio, self.dropped = bytearray(), 0
 
+    def restart(self) -> None:
+        """A new stream took over: its times start at nought."""
+        self.__init__()
+
     def add(self, pcm: bytes) -> None:
         self.audio += pcm[:len(pcm) // 2 * 2]  # whole samples, or everything after would be out of step
         extra = len(self.audio) - KEEP_BYTES
